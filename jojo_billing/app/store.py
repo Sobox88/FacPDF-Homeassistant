@@ -1,0 +1,115 @@
+"""Stockage JSON simple (config, usage presence/lumieres, etat)."""
+import json
+import os
+import threading
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
+CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+USAGE_PATH = os.path.join(DATA_DIR, "usage.json")
+STATE_PATH = os.path.join(DATA_DIR, "state.json")
+PDF_DIR = os.path.join(DATA_DIR, "pdf")
+LOGO_DIR = os.path.join(DATA_DIR, "logo")
+
+DEFAULT_CONFIG = {
+    "title": "Facture maison",
+    "address": "",
+    "owners": "",
+    "supplier": "",
+    "price_kwh": 0.20,
+    "subscription_year": 0.0,
+    "price_water_m3": 4.0,
+    "devices": {},  # entity/statistic id -> {"include": bool, "label": str}
+    "persons": [],
+    "lights": [],
+    "smtp_host": "",
+    "smtp_port": 587,
+    "smtp_security": "starttls",  # starttls | ssl | none
+    "smtp_user": "",
+    "smtp_password": "",
+    "from_email": "",
+    "to_emails": [],
+    "auto_send": False,
+    "send_day": 1,
+    "send_hour": 8,
+    "logo": "",
+}
+
+_lock = threading.RLock()
+_tz = None
+
+
+def set_tz(name: str | None) -> None:
+    global _tz
+    try:
+        _tz = ZoneInfo(name) if name else None
+    except Exception:
+        _tz = None
+
+
+def get_tz():
+    return _tz or datetime.now().astimezone().tzinfo
+
+
+def now():
+    return datetime.now(get_tz())
+
+
+def load_json(path, default):
+    with _lock:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return default
+
+
+def save_json(path, data) -> None:
+    with _lock:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
+
+
+def get_config() -> dict:
+    cfg = dict(DEFAULT_CONFIG)
+    cfg.update(load_json(CONFIG_PATH, {}))
+    return cfg
+
+
+def save_config(new: dict) -> dict:
+    cfg = get_config()
+    for k, v in new.items():
+        if k not in DEFAULT_CONFIG:
+            continue
+        if k == "smtp_password" and not v:
+            continue  # vide = inchange
+        cfg[k] = v
+    save_json(CONFIG_PATH, cfg)
+    return cfg
+
+
+def add_usage(day: str, key: str, minutes: float) -> None:
+    with _lock:
+        usage = load_json(USAGE_PATH, {})
+        d = usage.setdefault(day, {})
+        d[key] = round(d.get(key, 0.0) + minutes, 2)
+        save_json(USAGE_PATH, usage)
+
+
+def merge_usage_max(daily: dict) -> int:
+    """daily: {day: {key: minutes}} ; garde la valeur max (sampler vs historique HA)."""
+    n = 0
+    with _lock:
+        usage = load_json(USAGE_PATH, {})
+        for day, items in daily.items():
+            d = usage.setdefault(day, {})
+            for key, minutes in items.items():
+                if minutes > d.get(key, 0.0):
+                    d[key] = round(minutes, 2)
+                    n += 1
+        save_json(USAGE_PATH, usage)
+    return n

@@ -1,42 +1,44 @@
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 
-def send_pdf_email(cfg: dict, pdf_path: str | None = None, test_only: bool = False) -> None:
+def send_mail(cfg: dict, pdf_path: str | None = None, test_only: bool = False, period_label: str = "") -> None:
     host = (cfg.get("smtp_host") or "").strip()
     port = int(cfg.get("smtp_port") or 587)
     user = (cfg.get("smtp_user") or "").strip()
     password = cfg.get("smtp_password") or ""
     from_email = (cfg.get("from_email") or user).strip()
     to_emails = [e.strip() for e in (cfg.get("to_emails") or []) if e.strip()]
-    use_tls = bool(cfg.get("smtp_tls", True))
+    security = cfg.get("smtp_security") or "starttls"
 
     if not host or not from_email or not to_emails:
-        raise ValueError("Configuration SMTP incomplete (host, from_email, to_emails)")
+        raise ValueError("Configuration mail incomplete (serveur, expediteur, destinataires)")
 
     msg = EmailMessage()
     msg["From"] = from_email
     msg["To"] = ", ".join(to_emails)
-    msg["Subject"] = "Test Jojo Domo Billing" if test_only else f"Facture Jojo Domo - {os.path.basename(pdf_path or '')}"
-    msg.set_content(
-        "Test de connexion SMTP depuis Jojo Domo Billing."
-        if test_only
-        else "Veuillez trouver en piece jointe le rapport mensuel Jojo Domo."
-    )
+    if test_only:
+        msg["Subject"] = "Test - Jojo Domo Billing"
+        msg.set_content("Ceci est un mail de test envoye par l'add-on Jojo Domo Billing. Tout fonctionne !")
+    else:
+        msg["Subject"] = f"{cfg.get('title') or 'Facture maison'} - {period_label}".strip(" -")
+        msg.set_content(f"Bonjour,\n\nVoici la facture {period_label}.\n\nEnvoye automatiquement par Jojo Domo Billing.")
+        if pdf_path and os.path.exists(pdf_path):
+            with open(pdf_path, "rb") as f:
+                msg.add_attachment(f.read(), maintype="application", subtype="pdf",
+                                   filename=os.path.basename(pdf_path))
 
-    if not test_only and pdf_path and os.path.exists(pdf_path):
-        with open(pdf_path, "rb") as f:
-            msg.add_attachment(
-                f.read(),
-                maintype="application",
-                subtype="pdf",
-                filename=os.path.basename(pdf_path),
-            )
-
-    with smtplib.SMTP(host, port, timeout=20) as server:
-        if use_tls:
-            server.starttls()
-        if user and password:
-            server.login(user, password)
-        server.send_message(msg)
+    if security == "ssl":
+        with smtplib.SMTP_SSL(host, port, timeout=30, context=ssl.create_default_context()) as s:
+            if user and password:
+                s.login(user, password)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=30) as s:
+            if security == "starttls":
+                s.starttls(context=ssl.create_default_context())
+            if user and password:
+                s.login(user, password)
+            s.send_message(msg)

@@ -2,15 +2,16 @@ ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
 ENV LANG=C.UTF-8 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    MPLCONFIGDIR=/tmp/mpl
 
-RUN apk add --no-cache python3 py3-pip ttf-dejavu \
+RUN apk add --no-cache python3 py3-pip py3-numpy py3-matplotlib py3-pillow ttf-dejavu \
     && pip install --no-cache-dir --break-system-packages \
-       fastapi uvicorn jinja2 pydantic matplotlib numpy fpdf2 httpx
+       fastapi uvicorn httpx websockets fpdf2 python-multipart
 
 WORKDIR /app
 COPY app/ /app/
 COPY run.sh /run.sh
-RUN chmod a+x /run.sh
+RUN sed -i 's/\r$//' /run.sh && chmod a+x /run.sh
 
 CMD ["/run.sh"]

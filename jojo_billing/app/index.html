@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jojo Domo Billing</title>
+<style>
+  :root { --bg:#f1f5f9; --card:#fff; --txt:#0f172a; --mut:#64748b; --bd:#cbd5e1; --acc:#2563eb; --ok:#059669; --inp:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --txt:#e2e8f0; --mut:#94a3b8; --bd:#334155; --inp:#0f172a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  label { display:block; font-size:12px; color:var(--mut); margin-bottom:3px; }
+  input[type=text],input[type=number],input[type=password],input[type=month],select,textarea {
+    width:100%; background:var(--inp); color:var(--txt); border:1px solid var(--bd); border-radius:6px; padding:7px; font:inherit; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:8px 12px; font-weight:600; cursor:pointer; }
+  button.sec { background:#475569; } button.ok { background:var(--ok); } button.red { background:#dc2626; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  .list { max-height:230px; overflow:auto; border:1px solid var(--bd); border-radius:6px; padding:6px; background:var(--inp); }
+  .chk { display:flex; gap:8px; align-items:center; font-size:13px; padding:2px 0; color:var(--txt); margin:0; }
+  .chk input { width:auto; }
+  small { color:var(--mut); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td { padding:3px 4px; border-bottom:1px solid var(--bd); } td input[type=text] { padding:4px; }
+  #status { margin-top:10px; padding:8px; border-radius:6px; border:1px solid var(--bd); background:var(--inp); font-size:13px; white-space:pre-wrap; }
+  #logs { font:11px ui-monospace,monospace; max-height:200px; overflow:auto; white-space:pre-wrap; background:var(--inp); border:1px solid var(--bd); border-radius:6px; padding:6px; }
+  #logo_prev { max-height:60px; max-width:200px; display:none; margin-top:8px; background:#fff; border:1px solid var(--bd); padding:4px; }
+  .err { color:#dc2626; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📄 Jojo Domo Billing</h1>
+
+  <div class="card">
+    <h2>Rapport</h2>
+    <div class="grid">
+      <div><label>Mois</label><input type="month" id="period"></div>
+    </div>
+    <div class="btns">
+      <button onclick="generate(false)">Générer le PDF</button>
+      <button class="sec" onclick="download()">Télécharger</button>
+      <button class="ok" onclick="send(false)">Envoyer par mail</button>
+      <button class="sec" onclick="send(true)">Mail de test</button>
+      <button class="sec" onclick="generate(true)">Aperçu avec données fictives</button>
+    </div>
+    <div id="status">Prêt.</div>
+  </div>
+
+  <div class="card">
+    <h2>Logement &amp; en-tête de facture</h2>
+    <div class="grid">
+      <div><label>Titre</label><input type="text" id="title"></div>
+      <div><label>Adresse</label><input type="text" id="address"></div>
+      <div><label>Propriétaires / occupants</label><input type="text" id="owners"></div>
+      <div><label>Fournisseur d'électricité</label><input type="text" id="supplier"></div>
+    </div>
+    <div style="margin-top:10px">
+      <label>Logo (PNG ou JPG, affiché en haut à gauche)</label>
+      <input type="file" id="logo_file" accept=".png,.jpg,.jpeg">
+      <div class="btns"><button class="sec" onclick="uploadLogo()">Envoyer le logo</button><button class="red" onclick="deleteLogo()">Retirer</button></div>
+      <img id="logo_prev" alt="logo">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Tarifs</h2>
+    <div class="grid">
+      <div><label>Prix du kWh (€ TTC)</label><input type="number" step="0.00001" id="price_kwh"></div>
+      <div><label>Abonnement électricité (€ TTC / an)</label><input type="number" step="0.01" id="subscription_year"></div>
+      <div><label>Prix de l'eau (€ / m³)</label><input type="number" step="0.01" id="price_water_m3"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Énergie &amp; eau (lues dans le tableau de bord Énergie de Home Assistant)</h2>
+    <div id="energy_src"><small>Chargement…</small></div>
+    <div class="grid" style="margin-top:10px">
+      <div><label>Appareils électriques — cocher pour inclure, renommer ou donner le même nom pour regrouper</label><div id="dev_elec" class="list"></div></div>
+      <div><label>Appareils d'eau</label><div id="dev_water" class="list"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Présence &amp; lumières</h2>
+    <div class="grid">
+      <div><label>Personnes (utilisateurs HA)</label><div id="persons" class="list"></div></div>
+      <div><label>Lumières à suivre</label><div id="lights" class="list"></div></div>
+    </div>
+    <div class="btns">
+      <button class="sec" onclick="backfill()">Récupérer l'historique HA du mois</button>
+      <small id="usage_info"></small>
+    </div>
+    <small>L'add-on mesure la présence et l'allumage toutes les minutes ; l'historique HA ne garde que quelques jours, d'où le bouton ci-dessus pour combler le début de mois.</small>
+  </div>
+
+  <div class="card">
+    <h2>E-mail</h2>
+    <div class="grid">
+      <div><label>Serveur SMTP</label><input type="text" id="smtp_host"></div>
+      <div><label>Port</label><input type="number" id="smtp_port"></div>
+      <div><label>Sécurité</label><select id="smtp_security"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Aucune</option></select></div>
+      <div><label>Identifiant</label><input type="text" id="smtp_user"></div>
+      <div><label>Mot de passe <small id="pwd_hint"></small></label><input type="password" id="smtp_password" autocomplete="new-password"></div>
+      <div><label>Expéditeur (From)</label><input type="text" id="from_email"></div>
+    </div>
+    <div style="margin-top:10px"><label>Destinataires (un par ligne)</label><textarea id="to_emails" rows="3"></textarea></div>
+    <div class="grid" style="margin-top:10px">
+      <div><label class="chk"><input type="checkbox" id="auto_send"> Envoyer automatiquement la facture du mois précédent</label></div>
+      <div><label>Jour du mois</label><input type="number" min="1" max="28" id="send_day"></div>
+      <div><label>À partir de (heure)</label><input type="number" min="0" max="23" id="send_hour"></div>
+    </div>
+  </div>
+
+  <div class="btns" style="margin-bottom:14px"><button onclick="saveConfig()">💾 Enregistrer la configuration</button><button class="sec" onclick="init()">Recharger</button></div>
+
+  <div class="card"><h2>Journal</h2><div id="logs"></div><div class="btns"><button class="sec" onclick="loadLogs()">Rafraîchir</button></div></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = p => "api/" + p;           // chemins relatifs : indispensable derrière l'ingress
+let cfg = {}, ent = null;
+
+function status(m) { $("status").textContent = typeof m === "string" ? m : JSON.stringify(m, null, 2); }
+async function call(path, opts) {
+  const r = await fetch(api(path), opts);
+  let body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((body && (body.detail || body.error)) || ("HTTP " + r.status));
+  return body;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const val = id => $(id).value;
+const checked = c => [...document.querySelectorAll("#" + c + " input[type=checkbox]:checked")].map(i => i.value);
+
+function renderChecks(id, items, sel) {
+  const s = new Set(sel || []);
+  $(id).innerHTML = items.length ? items.map(i =>
+    `<label class="chk"><input type="checkbox" value="${esc(i.id)}" ${s.has(i.id) ? "checked" : ""}> ${esc(i.name)} <small>${esc(i.id)}</small></label>`).join("")
+    : "<small>Aucune entité trouvée.</small>";
+}
+function renderDevices(id, devs) {
+  $(id).innerHTML = devs.length ? "<table>" + devs.map(d => {
+    const c = (cfg.devices || {})[d.id] || {};
+    return `<tr data-id="${esc(d.id)}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
+      <td><input type="text" value="${esc(c.label || d.name)}"><small>${esc(d.id)}</small></td></tr>`;
+  }).join("") + "</table>" : "<small>Aucun appareil dans le tableau de bord Énergie.</small>";
+}
+function collectDevices() {
+  const out = {};
+  document.querySelectorAll("#dev_elec tr, #dev_water tr").forEach(tr => {
+    out[tr.dataset.id] = { include: tr.querySelector("input[type=checkbox]").checked, label: tr.querySelector("input[type=text]").value.trim() };
+  });
+  return out;
+}
+
+async function init() {
+  const d = new Date(); d.setDate(1); if (!$("period").value) $("period").value = d.toISOString().slice(0, 7);
+  cfg = await call("config");
+  ["title","address","owners","supplier","price_kwh","subscription_year","price_water_m3","smtp_host","smtp_port",
+   "smtp_security","smtp_user","from_email","send_day","send_hour"].forEach(k => $(k).value = cfg[k] ?? "");
+  $("to_emails").value = (cfg.to_emails || []).join("\n");
+  $("auto_send").checked = !!cfg.auto_send;
+  $("pwd_hint").textContent = cfg.smtp_password_set ? "(enregistré — laisser vide pour le garder)" : "";
+  $("smtp_password").value = "";
+  showLogo();
+  try {
+    ent = await call("entities");
+    renderChecks("persons", ent.persons, cfg.persons);
+    renderChecks("lights", ent.lights, cfg.lights);
+    if (ent.energy) {
+      const g = ent.energy.grid.map(x => x.name).join(", ") || "—", w = ent.energy.water.map(x => x.name).join(", ") || "—";
+      $("energy_src").innerHTML = `<small>Réseau : <b>${esc(g)}</b> · Eau : <b>${esc(w)}</b></small>`;
+      renderDevices("dev_elec", ent.energy.devices);
+      renderDevices("dev_water", ent.energy.water_devices);
+    } else {
+      $("energy_src").innerHTML = `<div class="err">Tableau de bord Énergie illisible : ${esc(ent.energy_error || "")}. Configure-le dans Paramètres → Tableaux de bord → Énergie.</div>`;
+    }
+  } catch (e) { status("Erreur : " + e.message); }
+  loadUsage(); loadLogs();
+}
+function showLogo() {
+  const img = $("logo_prev");
+  if (cfg.logo) { img.src = api("logo") + "?t=" + Date.now(); img.style.display = "block"; } else img.style.display = "none";
+}
+async function saveConfig() {
+  const payload = {
+    title: val("title"), address: val("address"), owners: val("owners"), supplier: val("supplier"),
+    price_kwh: parseFloat(val("price_kwh")) || 0, subscription_year: parseFloat(val("subscription_year")) || 0,
+    price_water_m3: parseFloat(val("price_water_m3")) || 0,
+    smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"),
+    smtp_user: val("smtp_user").trim(), smtp_password: val("smtp_password"), from_email: val("from_email").trim(),
+    to_emails: val("to_emails").split(/[\n,;]+/).map(s => s.trim()).filter(Boolean),
+    auto_send: $("auto_send").checked, send_day: parseInt(val("send_day")) || 1, send_hour: parseInt(val("send_hour")) || 8,
+    persons: checked("persons"), lights: checked("lights"),
+  };
+  if (ent && ent.energy) payload.devices = collectDevices();
+  try { await call("config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) }); status("Configuration enregistrée ✔"); await init(); }
+  catch (e) { status("Erreur : " + e.message); }
+}
+async function uploadLogo() {
+  const f = $("logo_file").files[0]; if (!f) return status("Choisis d'abord un fichier.");
+  const fd = new FormData(); fd.append("file", f);
+  try { await call("logo", { method: "POST", body: fd }); cfg.logo = "x"; showLogo(); status("Logo enregistré ✔"); } catch (e) { status("Erreur : " + e.message); }
+}
+async function deleteLogo() { await call("logo", { method: "DELETE" }); cfg.logo = ""; showLogo(); status("Logo retiré."); }
+async function busy(fn) { document.querySelectorAll("button").forEach(b => b.disabled = true);
+  try { await fn(); } catch (e) { status("Erreur : " + e.message); } finally { document.querySelectorAll("button").forEach(b => b.disabled = false); loadLogs(); } }
+const period = () => val("period");
+function generate(demo) { return busy(async () => { status("Génération…"); const r = await call(`report/generate?period=${period()}&demo=${demo}`, { method: "POST" });
+  status(`PDF prêt : ${r.filename}${demo ? " (données fictives)" : ""}`); if (demo) download(); }); }
+function download() { window.open(api(`report/download?period=${period()}`), "_blank"); }
+function send(test) { return busy(async () => { status(test ? "Envoi du test…" : "Génération et envoi…");
+  await call(`report/send?period=${period()}&test_only=${test}`, { method: "POST" }); status(test ? "Mail de test envoyé ✔" : "Facture envoyée ✔"); }); }
+function backfill() { return busy(async () => { await saveConfig(); const r = await call("backfill", { method: "POST" }); status(`Historique récupéré : ${r.days} jours, ${r.updated} valeurs.`); loadUsage(); }); }
+async function loadUsage() { try { const u = await call("usage"); $("usage_info").textContent = u.days_recorded ? `${u.days_recorded} jour(s) enregistré(s) (${u.first} → ${u.last})` : "Aucune mesure pour l'instant."; } catch (e) {} }
+async function loadLogs() { try { const l = await call("logs"); $("logs").textContent = l.join("\n") || "(vide)"; $("logs").scrollTop = 1e9; } catch (e) {} }
+init();
+</script>
+</body>
+</html>
