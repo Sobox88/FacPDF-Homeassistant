@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jojo Domo Billing</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    h1 { margin: 0 0 16px; font-size: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; box-sizing: border-box; background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 8px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
+    button.sec { background: #334155; }
+    button.ok { background: #059669; }
+    .list { max-height: 220px; overflow: auto; border: 1px solid #334155; border-radius: 6px; padding: 8px; background: #0f172a; }
+    .chk { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; }
+    .chk input { width: auto; }
+    #status { margin-top: 10px; padding: 10px; border-radius: 6px; background: #0f172a; border: 1px solid #475569; white-space: pre-wrap; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Jojo Domo Billing</h1>
+
+    <div class="card">
+      <h3>Actions</h3>
+      <div class="btns">
+        <button class="sec" onclick="scanEntities()">Scanner les entites HA</button>
+        <button onclick="saveConfig()">Sauvegarder config</button>
+        <button class="ok" onclick="takeSnapshot()">Snapshot maintenant</button>
+        <button onclick="generatePdf()">Generer PDF</button>
+        <button class="sec" onclick="downloadPdf()">Telecharger PDF</button>
+        <button class="sec" onclick="sendMail(true)">Tester mail</button>
+        <button class="ok" onclick="sendMail(false)">Envoyer PDF par mail</button>
+      </div>
+      <div id="status">Pret.</div>
+    </div>
+
+    <div class="card">
+      <h3>SMTP & Destinataires</h3>
+      <div class="grid">
+        <div><label>Serveur SMTP</label><input id="smtp_host" /></div>
+        <div><label>Port</label><input id="smtp_port" type="number" value="587" /></div>
+        <div><label>Utilisateur SMTP</label><input id="smtp_user" /></div>
+        <div><label>Mot de passe / App password</label><input id="smtp_password" type="password" placeholder="(inchangé si vide)" /></div>
+        <div><label>Expediteur (From)</label><input id="from_email" /></div>
+        <div><label>Prix kWh (EUR)</label><input id="price_kwh" type="number" step="0.01" value="0.25" /></div>
+        <div><label>Prix eau / m3 (EUR)</label><input id="price_water_m3" type="number" step="0.01" value="4.20" /></div>
+      </div>
+      <div style="margin-top:10px">
+        <label>Destinataires (1 par ligne ou separes par virgule)</label>
+        <textarea id="to_emails" rows="2"></textarea>
+      </div>
+      <div class="chk" style="margin-top:8px">
+        <input id="smtp_tls" type="checkbox" checked />
+        <label for="smtp_tls" style="margin:0">STARTTLS</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Entites Home Assistant</h3>
+      <div class="grid">
+        <div>
+          <label>Compteur principal (Linky / kWh)</label>
+          <select id="linky_entity"></select>
+        </div>
+        <div>
+          <label>Capteurs eau (m3 / L)</label>
+          <div id="water_list" class="list"></div>
+        </div>
+        <div>
+          <label>Personnes (presence)</label>
+          <div id="persons_list" class="list"></div>
+        </div>
+        <div>
+          <label>Eclairages (score reduction)</label>
+          <div id="lights_list" class="list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE = "{{ ingress_path }}".replace(/\/$/, "");
+    const api = (p) => `${BASE}${p}`;
+    let scanned = { energy: [], persons: [], lights: [] };
+    let cfg = {};
+
+    function logStatus(msg) {
+      document.getElementById("status").textContent = typeof msg === "string" ? msg : JSON.stringify(msg, null, 2);
+    }
+
+    function renderChecks(containerId, items, selected) {
+      const sel = new Set(selected || []);
+      const el = document.getElementById(containerId);
+      el.innerHTML = items.map(it => `
+        <label class="chk">
+          <input type="checkbox" value="${it.entity_id}" ${sel.has(it.entity_id) ? "checked" : ""} />
+          <span>${it.name} <small style="color:#64748b">(${it.entity_id})</small></span>
+        </label>
+      `).join("") || "<small>Aucune entite</small>";
+    }
+
+    function getChecked(containerId) {
+      return [...document.querySelectorAll(`#${containerId} input[type=checkbox]:checked`)].map(i => i.value);
+    }
+
+    async function loadConfig() {
+      const r = await fetch(api("/api/config"));
+      cfg = await r.json();
+      document.getElementById("smtp_host").value = cfg.smtp_host || "";
+      document.getElementById("smtp_port").value = cfg.smtp_port || 587;
+      document.getElementById("smtp_user").value = cfg.smtp_user || "";
+      document.getElementById("from_email").value = cfg.from_email || "";
+      document.getElementById("price_kwh").value = cfg.price_kwh ?? 0.25;
+      document.getElementById("price_water_m3").value = cfg.price_water_m3 ?? 4.20;
+      document.getElementById("to_emails").value = (cfg.to_emails || []).join("\n");
+      document.getElementById("smtp_tls").checked = cfg.smtp_tls !== false;
+    }
+
+    async function scanEntities() {
+      logStatus("Scan en cours...");
+      const r = await fetch(api("/api/entities"));
+      scanned = await r.json();
+
+      const sel = document.getElementById("linky_entity");
+      sel.innerHTML = `<option value="">-- Choisir --</option>` + scanned.energy.map(e =>
+        `<option value="${e.entity_id}" ${e.entity_id === cfg.linky_entity ? "selected" : ""}>${e.name} (${e.entity_id})</option>`
+      ).join("");
+
+      renderChecks("water_list", scanned.energy, cfg.water_entities);
+      renderChecks("persons_list", scanned.persons, cfg.persons);
+      renderChecks("lights_list", scanned.lights, cfg.lights);
+      logStatus(`Scan OK : ${scanned.energy.length} energie/eau, ${scanned.persons.length} personnes, ${scanned.lights.length} lampes.`);
+    }
+
+    async function saveConfig() {
+      const emails = document.getElementById("to_emails").value
+        .split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+      const payload = {
+        smtp_host: document.getElementById("smtp_host").value.trim(),
+        smtp_port: Number(document.getElementById("smtp_port").value || 587),
+        smtp_user: document.getElementById("smtp_user").value.trim(),
+        smtp_password: document.getElementById("smtp_password").value,
+        smtp_tls: document.getElementById("smtp_tls").checked,
+        from_email: document.getElementById("from_email").value.trim(),
+        to_emails: emails,
+        price_kwh: Number(document.getElementById("price_kwh").value || 0.25),
+        price_water_m3: Number(document.getElementById("price_water_m3").value || 4.20),
+        linky_entity: document.getElementById("linky_entity").value,
+        water_entities: getChecked("water_list"),
+        persons: getChecked("persons_list"),
+        lights: getChecked("lights_list"),
+      };
+      const r = await fetch(api("/api/config"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      logStatus(await r.json());
+      await loadConfig();
+    }
+
+    async function takeSnapshot() {
+      const r = await fetch(api("/api/snapshot"), { method: "POST" });
+      logStatus(await r.json());
+    }
+
+    async function generatePdf() {
+      const r = await fetch(api("/api/report/generate"), { method: "POST" });
+      logStatus(await r.json());
+    }
+
+    function downloadPdf() {
+      window.open(api("/api/report/download"), "_blank");
+    }
+
+    async function sendMail(testOnly) {
+      const r = await fetch(api(`/api/report/send?test_only=${testOnly}`), { method: "POST" });
+      logStatus(await r.json());
+    }
+
+    (async () => {
+      await loadConfig();
+      await scanEntities().catch(e => logStatus("Scan auto impossible (configurez le token ou demarrez dans HA): " + e));
+    })();
+  </script>
+</body>
+</html>
