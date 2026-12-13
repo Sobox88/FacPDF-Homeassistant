@@ -1,8 +1,8 @@
 name: "Jojo Domo Billing"
-version: "0.2.0"
+version: "0.2.1"
 slug: "jojo_billing"
 description: "Facture mensuelle PDF (électricité, eau, présence, lumières) depuis le tableau de bord Énergie de Home Assistant, avec envoi par mail."
-url: "https://github.com/Sobobox88/FacPDF-Homeassistant"
+url: "https://github.com/Sobox88/FacPDF-Homeassistant"
 arch:
   - amd64
   - aarch64

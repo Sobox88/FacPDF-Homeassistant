@@ -2,7 +2,7 @@
 
 ## Première utilisation
 1. Ouvre **Facture maison** dans le menu latéral.
-2. Renseigne l'en-tête (titre, adresse, logo) et les **tarifs** (prix du kWh, abonnement annuel, prix de l'eau).
+2. Renseigne l'en-tête (titre, ex. « Facture Jojo Domo », adresse, logo) et les **tarifs** (prix du kWh, abonnement annuel, prix de l'eau).
 3. Dans **Énergie & eau**, coche les appareils à faire apparaître. Pour regrouper plusieurs capteurs sur une seule ligne (ex. deux plaques de cuisson), donne-leur **exactement le même nom**.
 4. Choisis les **personnes** et les **lumières**, puis clique sur *Récupérer l'historique HA du mois* pour combler le début du mois.
 5. Renseigne le **compte mail** d'envoi et les destinataires, puis *Enregistrer*, puis *Mail de test*.
