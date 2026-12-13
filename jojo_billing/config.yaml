@@ -1,0 +1,21 @@
+name: "Jojo Domo Billing"
+description: "Facturation maison (Linky/pinces, eau, bois, presence, score eclairage, PDF & mail)"
+version: "0.1.0"
+slug: "jojo_billing"
+init: false
+arch:
+  - amd64
+  - aarch64
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:file-document-check
+map:
+  - data:rw
+  - share:rw
+  - ssl:ro
+options:
+  ha_url: "http://supervisor/core/api"
+  ha_token: ""
+schema:
+  ha_url: str
+  ha_token: str?
