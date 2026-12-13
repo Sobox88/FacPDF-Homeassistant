@@ -1,4 +1,4 @@
-# FacPDF – Jojo Domo Billing (add-on Home Assistant)
+# Facture PDF (by JojoDomo) – add-on Home Assistant
 
 Génère chaque mois une **facture PDF de 2 pages** de ta maison et l'envoie par mail :
 
@@ -12,7 +12,7 @@ Génère chaque mois une **facture PDF de 2 pages** de ta maison et l'envoie par
 
 1. Home Assistant → Paramètres → Modules complémentaires → Boutique → ⋮ → **Dépôts**
 2. Ajouter : `https://github.com/Sobox88/FacPDF-Homeassistant`
-3. Installer **Jojo Domo Billing**, démarrer, ouvrir **Facture maison** dans le menu latéral.
+3. Installer **Facture PDF (by JojoDomo)**, démarrer, ouvrir **Facture PDF** dans le menu latéral.
 
 Prérequis : le tableau de bord **Énergie** de HA doit être configuré (réseau, appareils individuels, eau).
 

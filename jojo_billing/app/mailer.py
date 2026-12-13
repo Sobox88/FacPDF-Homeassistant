@@ -20,11 +20,11 @@ def send_mail(cfg: dict, pdf_path: str | None = None, test_only: bool = False, p
     msg["From"] = from_email
     msg["To"] = ", ".join(to_emails)
     if test_only:
-        msg["Subject"] = "Test - Jojo Domo Billing"
-        msg.set_content("Ceci est un mail de test envoye par l'add-on Jojo Domo Billing. Tout fonctionne !")
+        msg["Subject"] = "Test - Facture PDF (by JojoDomo)"
+        msg.set_content("Ceci est un mail de test envoye par l'add-on Facture PDF (by JojoDomo). Tout fonctionne !")
     else:
         msg["Subject"] = f"{cfg.get('title') or 'Facture maison'} - {period_label}".strip(" -")
-        msg.set_content(f"Bonjour,\n\nVoici la facture {period_label}.\n\nEnvoye automatiquement par Jojo Domo Billing.")
+        msg.set_content(f"Bonjour,\n\nVoici la facture {period_label}.\n\nEnvoye automatiquement par Facture PDF (by JojoDomo).")
         if pdf_path and os.path.exists(pdf_path):
             with open(pdf_path, "rb") as f:
                 msg.add_attachment(f.read(), maintype="application", subtype="pdf",

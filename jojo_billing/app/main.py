@@ -116,13 +116,13 @@ async def lifespan(app):
     except Exception as exc:
         log.warning("Config HA illisible (fuseau horaire par défaut) : %s", exc)
     tasks = [asyncio.create_task(sampler()), asyncio.create_task(scheduler())]
-    log.info("Jojo Domo Billing démarré")
+    log.info("Facture PDF (by JojoDomo) démarré")
     yield
     for t in tasks:
         t.cancel()
 
 
-app = FastAPI(title="Jojo Domo Billing", lifespan=lifespan)
+app = FastAPI(title="Facture PDF (by JojoDomo)", lifespan=lifespan)
 
 
 @app.middleware("http")
