@@ -101,12 +101,22 @@ class HA:
             return given or names.get(i) or i
 
         grid, water = [], []
+        seen = set()
         for src in prefs.get("energy_sources", []):
-            if src.get("type") == "grid":
-                for f in src.get("flow_from", []) or []:
-                    grid.append({"id": f["stat_energy_from"], "name": nm(f["stat_energy_from"])})
-            elif src.get("type") == "water":
-                water.append({"id": src["stat_energy_from"], "name": nm(src["stat_energy_from"])})
+            kind = src.get("type")
+            if kind == "grid":
+                # ancien format : flow_from ; format recent : chaque connexion = une source avec stat_energy_from
+                ids = [f.get("stat_energy_from") for f in (src.get("flow_from") or [])]
+                ids.append(src.get("stat_energy_from"))
+                for sid in ids:
+                    if sid and sid not in seen:
+                        seen.add(sid)
+                        grid.append({"id": sid, "name": nm(sid)})
+            elif kind == "water":
+                sid = src.get("stat_energy_from")
+                if sid and sid not in seen:
+                    seen.add(sid)
+                    water.append({"id": sid, "name": nm(sid)})
         devices = [
             {"id": d["stat_consumption"], "name": nm(d["stat_consumption"], d.get("name"))}
             for d in prefs.get("device_consumption", []) or []

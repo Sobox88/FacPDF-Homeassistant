@@ -127,7 +127,12 @@ async def collect(ha, cfg: dict, period: str) -> dict:
     e_total = total_of(info["grid"], elec_dev)
     w_total = total_of(info["water"], water_dev)
     elec_series = _series(days, by_label(elec_dev), e_total)
-    water_series = _series(days, by_label(water_dev), w_total)
+    # eau : courbe du compteur general + une courbe par appareil d'eau (pas de "reste")
+    water_series = [{"label": "Compteur général", "vals": [w_total.get(d, 0.0) for d in days],
+                     "total": sum(w_total.values())}]
+    for label, per_day in by_label(water_dev).items():
+        vals = [per_day.get(d, 0.0) for d in days]
+        water_series.append({"label": label, "vals": vals, "total": sum(vals)})
     return await _finish(ha, cfg, period, days, e_total, w_total, elec_series, water_series, start, end)
 
 
@@ -175,12 +180,13 @@ def demo_data(cfg: dict, period: str) -> dict:
     for n in names:
         elec.append({"label": n, "vals": [max(0, rnd.gauss(3, 1.5)) for _ in days], "total": 0})
     elec.append({"label": OTHER, "vals": [rnd.uniform(2, 6) for _ in days], "total": 0})
-    water = [{"label": "Maison", "vals": [rnd.uniform(0.15, 0.4) for _ in days], "total": 0},
+    water = [{"label": "Compteur général", "vals": [rnd.uniform(0.2, 0.5) for _ in days], "total": 0},
+             {"label": "Maison", "vals": [rnd.uniform(0.15, 0.4) for _ in days], "total": 0},
              {"label": "Grange", "vals": [rnd.uniform(0.0, 0.15) for _ in days], "total": 0}]
     for s in elec + water:
         s["total"] = sum(s["vals"])
     ed = {d: sum(s["vals"][i] for s in elec) for i, d in enumerate(days)}
-    wd = {d: sum(s["vals"][i] for s in water) for i, d in enumerate(days)}
+    wd = {d: water[0]["vals"][i] for i, d in enumerate(days)}
     persons = [{"id": "person.a", "name": "Alice", "minutes": 460 * 60, "photo": None},
                {"id": "person.b", "name": "Bruno", "minutes": 300 * 60, "photo": None},
                {"id": "person.c", "name": "Chloé", "minutes": 40 * 60, "photo": None}]
@@ -245,9 +251,9 @@ def water_chart(series, days, total_m3, height=2.9) -> io.BytesIO:
     x = list(range(len(days)))
     cols = [TEAL, "#f97316", "#8b5cf6", "#10b981"]
     for i, s in enumerate(series):
-        c = GREY if s["label"] == OTHER else cols[i % len(cols)]
-        ax.plot(x, s["vals"], color=c, marker="o", markersize=3.5, linewidth=1.8, label=s["label"])
-        ax.fill_between(x, s["vals"], color=c, alpha=0.10)
+        c = cols[i % len(cols)]
+        ax.plot(x, s["vals"], color=c, marker="o", markersize=3.5, linewidth=2.2 if i == 0 else 1.6, label=s["label"])
+        ax.fill_between(x, s["vals"], color=c, alpha=0.12 if i == 0 else 0.06)
     _style(ax)
     _xt(ax, days)
     ax.set_ylim(bottom=0)

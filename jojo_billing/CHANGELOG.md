@@ -8,3 +8,7 @@
 
 ## 0.2.2
 - Renommage : « Facture PDF (by JojoDomo) ».
+
+## 0.2.3
+- Correction : la source « Connexions au réseau » (Linky) du tableau de bord Énergie récent est maintenant lue ; le total électricité n'est plus la somme des appareils.
+- Eau : courbe du compteur général + une courbe par appareil d'eau.
