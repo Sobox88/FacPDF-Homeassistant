@@ -12,3 +12,9 @@
 ## 0.2.3
 - Correction : la source « Connexions au réseau » (Linky) du tableau de bord Énergie récent est maintenant lue ; le total électricité n'est plus la somme des appareils.
 - Eau : courbe du compteur général + une courbe par appareil d'eau.
+
+## 0.3.0
+- Toutes les énergies du tableau de bord Énergie : électricité, gaz, eau, solaire, batterie (mini colonne par jour).
+- Choix des sections affichées sur la facture ; la mise en page s'adapte.
+- Boutons « Tout cocher / Tout décocher » et filtres, tarifs et abonnements gaz et eau.
+- Logo JojoDomo discret en pied de page, icône de l'add-on.

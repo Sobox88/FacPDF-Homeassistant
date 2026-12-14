@@ -137,6 +137,11 @@ async def index():
     return FileResponse(os.path.join(BASE_DIR, "index.html"), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/brand")
+async def brand():
+    return FileResponse(os.path.join(BASE_DIR, "assets", "jojodomo_gray.png"), media_type="image/png")
+
+
 @app.get("/api/config")
 async def get_config():
     cfg = store.get_config()

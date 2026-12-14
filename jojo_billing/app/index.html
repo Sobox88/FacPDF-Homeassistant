@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Facture PDF (by JojoDomo)</title>
 <style>
-  :root { --bg:#f1f5f9; --card:#fff; --txt:#0f172a; --mut:#64748b; --bd:#cbd5e1; --acc:#2563eb; --ok:#059669; --inp:#fff; }
+  :root { --bg:#f1f5f9; --card:#fff; --txt:#0f172a; --mut:#64748b; --bd:#cbd5e1; --acc:#0b96b4; --ok:#059669; --inp:#fff; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --txt:#e2e8f0; --mut:#94a3b8; --bd:#334155; --inp:#0f172a; } }
   * { box-sizing: border-box; }
   body { margin:0; padding:16px; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
   .wrap { max-width: 980px; margin: 0 auto; }
   h1 { font-size: 22px; margin: 0 0 14px; }
-  h2 { font-size: 15px; margin: 0 0 10px; }
+  h1 small { font-size: 13px; color: var(--mut); font-weight: 400; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--acc); }
+  h3 { font-size: 13px; margin: 12px 0 6px; }
   .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; margin-bottom:14px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
   label { display:block; font-size:12px; color:var(--mut); margin-bottom:3px; }
@@ -19,18 +21,27 @@
     width:100%; background:var(--inp); color:var(--txt); border:1px solid var(--bd); border-radius:6px; padding:7px; font:inherit; }
   button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:8px 12px; font-weight:600; cursor:pointer; }
   button.sec { background:#475569; } button.ok { background:var(--ok); } button.red { background:#dc2626; }
+  button.mini { padding:3px 8px; font-size:12px; font-weight:500; }
   button:disabled { opacity:.5; cursor:wait; }
   .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
   .list { max-height:230px; overflow:auto; border:1px solid var(--bd); border-radius:6px; padding:6px; background:var(--inp); }
+  .tools { display:flex; gap:6px; align-items:center; margin-bottom:5px; }
+  .tools input { flex:1; padding:4px 6px; }
   .chk { display:flex; gap:8px; align-items:center; font-size:13px; padding:2px 0; color:var(--txt); margin:0; }
   .chk input { width:auto; }
-  small { color:var(--mut); }
+  .tog { border:1px solid var(--bd); border-radius:8px; padding:8px 10px; }
+  .tog.off { opacity:.45; }
+  small, .mut { color:var(--mut); }
+  .src { font-size:12px; color:var(--mut); margin:2px 0; }
+  .src b { color:var(--txt); font-weight:600; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   td { padding:3px 4px; border-bottom:1px solid var(--bd); } td input[type=text] { padding:4px; }
   #status { margin-top:10px; padding:8px; border-radius:6px; border:1px solid var(--bd); background:var(--inp); font-size:13px; white-space:pre-wrap; }
   #logs { font:11px ui-monospace,monospace; max-height:200px; overflow:auto; white-space:pre-wrap; background:var(--inp); border:1px solid var(--bd); border-radius:6px; padding:6px; }
   #logo_prev { max-height:60px; max-width:200px; display:none; margin-top:8px; background:#fff; border:1px solid var(--bd); padding:4px; }
   .err { color:#dc2626; font-size:13px; }
+  footer { text-align:center; margin:18px 0 6px; color:var(--mut); font-size:12px; }
+  footer img { height:34px; opacity:.7; display:block; margin:0 auto 4px; }
 </style>
 </head>
 <body>
@@ -39,9 +50,7 @@
 
   <div class="card">
     <h2>Rapport</h2>
-    <div class="grid">
-      <div><label>Mois</label><input type="month" id="period"></div>
-    </div>
+    <div class="grid"><div><label>Mois</label><input type="month" id="period"></div></div>
     <div class="btns">
       <button onclick="generate(false)">Générer le PDF</button>
       <button class="sec" onclick="download()">Télécharger</button>
@@ -50,6 +59,12 @@
       <button class="sec" onclick="generate(true)">Aperçu avec données fictives</button>
     </div>
     <div id="status">Prêt.</div>
+  </div>
+
+  <div class="card">
+    <h2>Contenu de la facture</h2>
+    <small>Coche ce qui doit apparaître. Une section qui n'existe pas dans le tableau de bord Énergie de Home Assistant n'apparaît jamais, et la mise en page s'adapte.</small>
+    <div class="grid" id="sections" style="margin-top:8px"></div>
   </div>
 
   <div class="card">
@@ -71,26 +86,30 @@
   <div class="card">
     <h2>Tarifs</h2>
     <div class="grid">
-      <div><label>Prix du kWh (€ TTC)</label><input type="number" step="0.00001" id="price_kwh"></div>
-      <div><label>Abonnement électricité (€ TTC / an)</label><input type="number" step="0.01" id="subscription_year"></div>
-      <div><label>Prix de l'eau (€ / m³)</label><input type="number" step="0.01" id="price_water_m3"></div>
+      <div><label>Électricité – prix du kWh (€ TTC)</label><input type="number" step="0.00001" id="price_kwh"></div>
+      <div><label>Électricité – abonnement (€ TTC / an)</label><input type="number" step="0.01" id="subscription_year"></div>
+      <div><label>Gaz – prix (€ par m³ ou kWh, selon ton compteur)</label><input type="number" step="0.0001" id="price_gas"></div>
+      <div><label>Gaz – abonnement (€ TTC / an)</label><input type="number" step="0.01" id="subscription_gas_year"></div>
+      <div><label>Eau – prix (€ / m³)</label><input type="number" step="0.01" id="price_water_m3"></div>
+      <div><label>Eau – abonnement (€ TTC / an)</label><input type="number" step="0.01" id="subscription_water_year"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>Énergie &amp; eau (lues dans le tableau de bord Énergie de Home Assistant)</h2>
+    <h2>Énergies (lues dans le tableau de bord Énergie de Home Assistant)</h2>
     <div id="energy_src"><small>Chargement…</small></div>
     <div class="grid" style="margin-top:10px">
-      <div><label>Appareils électriques — cocher pour inclure, renommer ou donner le même nom pour regrouper</label><div id="dev_elec" class="list"></div></div>
-      <div><label>Appareils d'eau</label><div id="dev_water" class="list"></div></div>
+      <div><h3>⚡ Appareils électriques</h3><div id="dev_elec_box"></div></div>
+      <div><h3>💧 Appareils d'eau</h3><div id="dev_water_box"></div></div>
     </div>
+    <small>Renomme un appareil pour l'afficher autrement. Plusieurs appareils avec <b>exactement le même nom</b> sont regroupés sur une seule ligne.</small>
   </div>
 
   <div class="card">
     <h2>Présence &amp; lumières</h2>
     <div class="grid">
-      <div><label>Personnes (utilisateurs HA)</label><div id="persons" class="list"></div></div>
-      <div><label>Lumières à suivre</label><div id="lights" class="list"></div></div>
+      <div><h3>👤 Personnes</h3><div id="persons_box"></div></div>
+      <div><h3>💡 Lumières</h3><div id="lights_box"></div></div>
     </div>
     <div class="btns">
       <button class="sec" onclick="backfill()">Récupérer l'historique HA du mois</button>
@@ -120,12 +139,15 @@
   <div class="btns" style="margin-bottom:14px"><button onclick="saveConfig()">💾 Enregistrer la configuration</button><button class="sec" onclick="init()">Recharger</button></div>
 
   <div class="card"><h2>Journal</h2><div id="logs"></div><div class="btns"><button class="sec" onclick="loadLogs()">Rafraîchir</button></div></div>
+
+  <footer><img src="api/brand" alt="JojoDomo">Facture PDF – by JojoDomo</footer>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const api = p => "api/" + p;           // chemins relatifs : indispensable derrière l'ingress
 let cfg = {}, ent = null;
+const SECS = [["electricity","⚡ Électricité"],["gas","🔥 Gaz"],["water","💧 Eau"],["solar","☀️ Solaire"],["battery","🔋 Batterie"],["presence","👤 Présence"],["lights","💡 Lumières"]];
 
 function status(m) { $("status").textContent = typeof m === "string" ? m : JSON.stringify(m, null, 2); }
 async function call(path, opts) {
@@ -136,34 +158,55 @@ async function call(path, opts) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const val = id => $(id).value;
-const checked = c => [...document.querySelectorAll("#" + c + " input[type=checkbox]:checked")].map(i => i.value);
 
-function renderChecks(id, items, sel) {
-  const s = new Set(sel || []);
-  $(id).innerHTML = items.length ? items.map(i =>
-    `<label class="chk"><input type="checkbox" value="${esc(i.id)}" ${s.has(i.id) ? "checked" : ""}> ${esc(i.name)} <small>${esc(i.id)}</small></label>`).join("")
-    : "<small>Aucune entité trouvée.</small>";
+/* ---- listes avec filtre + tout cocher ---- */
+function listBox(boxId, listId, items, selected, withLabels) {
+  const sel = new Set(selected || []);
+  const rows = items.map(i => {
+    const c = (cfg.devices || {})[i.id] || {};
+    if (withLabels) {
+      return `<tr data-id="${esc(i.id)}" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
+        <td><input type="text" value="${esc(c.label || i.name)}"><small>${esc(i.id)}</small></td></tr>`;
+    }
+    return `<label class="chk" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><input type="checkbox" value="${esc(i.id)}" ${sel.has(i.id) ? "checked" : ""}> ${esc(i.name)} <small>${esc(i.id)}</small></label>`;
+  }).join("");
+  $(boxId).innerHTML = items.length
+    ? `<div class="tools"><input type="text" placeholder="Filtrer…" oninput="filt('${listId}',this.value)">
+         <button class="sec mini" onclick="setAll('${listId}',true)">Tout cocher</button><button class="sec mini" onclick="setAll('${listId}',false)">Tout décocher</button></div>
+       <div class="list" id="${listId}">${withLabels ? "<table>" + rows + "</table>" : rows}</div>`
+    : "<small>Rien de disponible.</small>";
 }
-function renderDevices(id, devs) {
-  $(id).innerHTML = devs.length ? "<table>" + devs.map(d => {
-    const c = (cfg.devices || {})[d.id] || {};
-    return `<tr data-id="${esc(d.id)}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
-      <td><input type="text" value="${esc(c.label || d.name)}"><small>${esc(d.id)}</small></td></tr>`;
-  }).join("") + "</table>" : "<small>Aucun appareil dans le tableau de bord Énergie.</small>";
-}
-function collectDevices() {
+function filt(id, q) { q = q.toLowerCase(); document.querySelectorAll(`#${id} [data-q]`).forEach(e => e.style.display = e.dataset.q.includes(q) ? "" : "none"); }
+function setAll(id, v) { document.querySelectorAll(`#${id} [data-q]`).forEach(e => { if (e.style.display !== "none") e.querySelector("input[type=checkbox]").checked = v; }); }
+const checked = id => [...document.querySelectorAll(`#${id} input[type=checkbox]:checked`)].map(i => i.value);
+function collectDevices(...ids) {
   const out = {};
-  document.querySelectorAll("#dev_elec tr, #dev_water tr").forEach(tr => {
+  ids.forEach(id => document.querySelectorAll(`#${id} tr`).forEach(tr => {
     out[tr.dataset.id] = { include: tr.querySelector("input[type=checkbox]").checked, label: tr.querySelector("input[type=text]").value.trim() };
-  });
+  }));
   return out;
 }
+
+function availability() {
+  const e = ent && ent.energy; if (!e) return {};
+  return { electricity: !!(e.grid.length || e.devices.length), gas: !!e.gas.length, water: !!(e.water.length || e.water_devices.length),
+           solar: !!e.solar.length, battery: !!e.battery.length, presence: true, lights: true };
+}
+function renderSections() {
+  const av = availability(), on = cfg.sections || {};
+  $("sections").innerHTML = SECS.map(([k, lab]) => {
+    const ok = !ent || !ent.energy ? true : av[k];
+    return `<div class="tog ${ok ? "" : "off"}"><label class="chk"><input type="checkbox" data-sec="${k}" ${on[k] === false ? "" : "checked"} ${ok ? "" : "disabled"}> ${lab}</label>
+      ${ok ? "" : "<small>absent du tableau de bord Énergie</small>"}</div>`;
+  }).join("");
+}
+function srcLine(label, arr) { return arr && arr.length ? `<div class="src">${label} : <b>${arr.map(x => esc(x.name)).join(", ")}</b></div>` : ""; }
 
 async function init() {
   const d = new Date(); d.setDate(1); if (!$("period").value) $("period").value = d.toISOString().slice(0, 7);
   cfg = await call("config");
-  ["title","address","owners","supplier","price_kwh","subscription_year","price_water_m3","smtp_host","smtp_port",
-   "smtp_security","smtp_user","from_email","send_day","send_hour"].forEach(k => $(k).value = cfg[k] ?? "");
+  ["title","address","owners","supplier","price_kwh","subscription_year","price_gas","subscription_gas_year","price_water_m3",
+   "subscription_water_year","smtp_host","smtp_port","smtp_security","smtp_user","from_email","send_day","send_hour"].forEach(k => $(k).value = cfg[k] ?? "");
   $("to_emails").value = (cfg.to_emails || []).join("\n");
   $("auto_send").checked = !!cfg.auto_send;
   $("pwd_hint").textContent = cfg.smtp_password_set ? "(enregistré — laisser vide pour le garder)" : "";
@@ -171,35 +214,39 @@ async function init() {
   showLogo();
   try {
     ent = await call("entities");
-    renderChecks("persons", ent.persons, cfg.persons);
-    renderChecks("lights", ent.lights, cfg.lights);
-    if (ent.energy) {
-      const g = ent.energy.grid.map(x => x.name).join(", ") || "—", w = ent.energy.water.map(x => x.name).join(", ") || "—";
-      $("energy_src").innerHTML = `<small>Réseau : <b>${esc(g)}</b> · Eau : <b>${esc(w)}</b></small>`;
-      renderDevices("dev_elec", ent.energy.devices);
-      renderDevices("dev_water", ent.energy.water_devices);
+    listBox("persons_box", "persons", ent.persons, cfg.persons, false);
+    listBox("lights_box", "lights", ent.lights, cfg.lights, false);
+    const e = ent.energy;
+    if (e) {
+      $("energy_src").innerHTML = srcLine("Réseau (consommation)", e.grid) + srcLine("Réseau (injection)", e.export) + srcLine("Solaire", e.solar)
+        + srcLine("Batterie", e.battery) + srcLine("Gaz", e.gas) + srcLine("Eau", e.water);
+      listBox("dev_elec_box", "dev_elec", e.devices, null, true);
+      listBox("dev_water_box", "dev_water", e.water_devices, null, true);
     } else {
       $("energy_src").innerHTML = `<div class="err">Tableau de bord Énergie illisible : ${esc(ent.energy_error || "")}. Configure-le dans Paramètres → Tableaux de bord → Énergie.</div>`;
     }
   } catch (e) { status("Erreur : " + e.message); }
-  loadUsage(); loadLogs();
+  renderSections(); loadUsage(); loadLogs();
 }
 function showLogo() {
   const img = $("logo_prev");
   if (cfg.logo) { img.src = api("logo") + "?t=" + Date.now(); img.style.display = "block"; } else img.style.display = "none";
 }
 async function saveConfig() {
+  const sections = {};
+  document.querySelectorAll("[data-sec]").forEach(c => { if (!c.disabled) sections[c.dataset.sec] = c.checked; });
   const payload = {
     title: val("title"), address: val("address"), owners: val("owners"), supplier: val("supplier"),
     price_kwh: parseFloat(val("price_kwh")) || 0, subscription_year: parseFloat(val("subscription_year")) || 0,
-    price_water_m3: parseFloat(val("price_water_m3")) || 0,
+    price_gas: parseFloat(val("price_gas")) || 0, subscription_gas_year: parseFloat(val("subscription_gas_year")) || 0,
+    price_water_m3: parseFloat(val("price_water_m3")) || 0, subscription_water_year: parseFloat(val("subscription_water_year")) || 0,
     smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"),
     smtp_user: val("smtp_user").trim(), smtp_password: val("smtp_password"), from_email: val("from_email").trim(),
     to_emails: val("to_emails").split(/[\n,;]+/).map(s => s.trim()).filter(Boolean),
     auto_send: $("auto_send").checked, send_day: parseInt(val("send_day")) || 1, send_hour: parseInt(val("send_hour")) || 8,
-    persons: checked("persons"), lights: checked("lights"),
+    persons: checked("persons"), lights: checked("lights"), sections: { ...(cfg.sections || {}), ...sections },
   };
-  if (ent && ent.energy) payload.devices = collectDevices();
+  if (ent && ent.energy) payload.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") };
   try { await call("config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) }); status("Configuration enregistrée ✔"); await init(); }
   catch (e) { status("Erreur : " + e.message); }
 }

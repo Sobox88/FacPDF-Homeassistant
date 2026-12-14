@@ -7,7 +7,7 @@ import httpx
 import websockets
 
 ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
-WATER_UNITS = {"L": 0.001, "m³": 1.0, "m3": 1.0, "gal": 0.00378541, "ft³": 0.0283168, "CCF": 2.83168}
+VOLUME_UNITS = {"L": 0.001, "m³": 1.0, "m3": 1.0, "gal": 0.00378541, "ft³": 0.0283168, "CCF": 2.83168}
 
 
 class HA:
@@ -88,7 +88,7 @@ class HA:
             return results
 
     async def energy_info(self) -> dict:
-        """Lit la config du tableau de bord Energie (sources et appareils)."""
+        """Lit la config du tableau de bord Energie : sources (reseau, injection, solaire, batterie, gaz, eau) et appareils."""
         (prefs,) = await self.ws_call([{"type": "energy/get_prefs"}])
         names = {}
         try:
@@ -100,37 +100,47 @@ class HA:
         def nm(i, given=None):
             return given or names.get(i) or i
 
-        grid, water = [], []
-        seen = set()
+        keys = ("grid", "export", "solar", "battery", "battery_charge", "gas", "water")
+        out = {k: [] for k in keys}
+        seen = {k: set() for k in keys}
+
+        def add(k, sid):
+            if sid and sid not in seen[k]:
+                seen[k].add(sid)
+                out[k].append({"id": sid, "name": nm(sid)})
+
         for src in prefs.get("energy_sources", []):
             kind = src.get("type")
             if kind == "grid":
-                # ancien format : flow_from ; format recent : chaque connexion = une source avec stat_energy_from
-                ids = [f.get("stat_energy_from") for f in (src.get("flow_from") or [])]
-                ids.append(src.get("stat_energy_from"))
-                for sid in ids:
-                    if sid and sid not in seen:
-                        seen.add(sid)
-                        grid.append({"id": sid, "name": nm(sid)})
-            elif kind == "water":
-                sid = src.get("stat_energy_from")
-                if sid and sid not in seen:
-                    seen.add(sid)
-                    water.append({"id": sid, "name": nm(sid)})
-        devices = [
+                # ancien format : flow_from / flow_to ; format recent : une source par connexion
+                for f in src.get("flow_from") or []:
+                    add("grid", f.get("stat_energy_from"))
+                add("grid", src.get("stat_energy_from"))
+                for f in src.get("flow_to") or []:
+                    add("export", f.get("stat_energy_to"))
+                add("export", src.get("stat_energy_to"))
+            elif kind == "solar":
+                add("solar", src.get("stat_energy_from"))
+            elif kind == "battery":
+                add("battery", src.get("stat_energy_from"))       # energie restituee
+                add("battery_charge", src.get("stat_energy_to"))  # energie stockee
+            elif kind in ("gas", "water"):
+                add(kind, src.get("stat_energy_from"))
+
+        out["devices"] = [
             {"id": d["stat_consumption"], "name": nm(d["stat_consumption"], d.get("name"))}
             for d in prefs.get("device_consumption", []) or []
         ]
-        water_devices = [
+        out["water_devices"] = [
             {"id": d["stat_consumption"], "name": nm(d["stat_consumption"], d.get("name"))}
             for d in prefs.get("device_consumption_water", []) or []
         ]
-        return {"grid": grid, "devices": devices, "water": water, "water_devices": water_devices}
+        return out
 
-    async def daily_stats(self, ids: list[str], start: datetime, end: datetime, tz) -> dict:
-        """{stat_id: {'YYYY-MM-DD': valeur en kWh ou m3}} via les statistiques long terme."""
+    async def daily_stats(self, ids: list[str], start: datetime, end: datetime, tz):
+        """({stat_id: {'YYYY-MM-DD': valeur}}, {stat_id: unite}) ; energie en kWh, volumes en m3."""
         if not ids:
-            return {}
+            return {}, {}
         meta, stats = await self.ws_call([
             {"type": "recorder/get_statistics_metadata", "statistic_ids": ids},
             {
@@ -142,13 +152,19 @@ class HA:
                 "types": ["change"],
             },
         ])
-        factors = {}
+        conv = {}
         for m in meta or []:
-            unit = m.get("statistics_unit_of_measurement") or m.get("unit_of_measurement")
-            factors[m["statistic_id"]] = ENERGY_UNITS.get(unit) or WATER_UNITS.get(unit) or 1.0
-        out = {}
+            unit = m.get("statistics_unit_of_measurement") or m.get("unit_of_measurement") or ""
+            if unit in ENERGY_UNITS:
+                conv[m["statistic_id"]] = (ENERGY_UNITS[unit], "kWh")
+            elif unit in VOLUME_UNITS:
+                conv[m["statistic_id"]] = (VOLUME_UNITS[unit], "m³")
+            else:
+                conv[m["statistic_id"]] = (1.0, unit)
+        out, units = {}, {}
         for sid, rows in (stats or {}).items():
-            f = factors.get(sid, 1.0)
+            f, label = conv.get(sid, (1.0, ""))
+            units[sid] = label
             per_day = {}
             for r in rows:
                 ch = r.get("change")
@@ -162,7 +178,9 @@ class HA:
                 key = s.strftime("%Y-%m-%d")
                 per_day[key] = per_day.get(key, 0.0) + float(ch) * f
             out[sid] = per_day
-        return out
+        for sid, (_, label) in conv.items():
+            units.setdefault(sid, label)
+        return out, units
 
 
 def intervals_to_daily(rows: list[dict], target: str, tz, end: datetime) -> dict:

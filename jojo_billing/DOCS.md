@@ -8,6 +8,9 @@
 5. Renseigne le **compte mail** d'envoi et les destinataires, puis *Enregistrer*, puis *Mail de test*.
 6. *Aperçu avec données fictives* permet de voir la mise en page sans rien configurer.
 
+## Sections de la facture
+Dans **Contenu de la facture**, active ou désactive : électricité, gaz, eau, solaire, batterie, présence, lumières. Une énergie absente du tableau de bord Énergie de HA est grisée et n'apparaît jamais. Le solaire et la batterie s'affichent en mini colonne à côté de la consommation de chaque jour (ce qu'ils ont produit ou restitué) ; l'économie estimée est donnée à titre indicatif et n'est pas déduite du total.
+
 ## À savoir
 - Électricité et eau viennent des statistiques long terme de HA : l'historique du mois est donc toujours complet.
 - Présence et lumières sont **mesurées par l'add-on toutes les minutes** (l'historique de HA est purgé au bout de ~10 jours). Avant la première installation, seul ce que HA a gardé peut être récupéré.

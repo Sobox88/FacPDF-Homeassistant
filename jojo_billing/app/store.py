@@ -20,6 +20,10 @@ DEFAULT_CONFIG = {
     "price_kwh": 0.20,
     "subscription_year": 0.0,
     "price_water_m3": 4.0,
+    "subscription_water_year": 0.0,
+    "price_gas": 0.0,
+    "subscription_gas_year": 0.0,
+    "sections": {},  # electricity, gas, water, solar, battery, presence, lights -> bool (absent = actif)
     "devices": {},  # entity/statistic id -> {"include": bool, "label": str}
     "persons": [],
     "lights": [],
@@ -72,6 +76,10 @@ def save_json(path, data) -> None:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
         os.replace(tmp, path)
+
+
+def section_on(cfg: dict, name: str) -> bool:
+    return bool((cfg.get("sections") or {}).get(name, True))
 
 
 def get_config() -> dict:
