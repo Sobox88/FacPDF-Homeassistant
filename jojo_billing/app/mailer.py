@@ -42,3 +42,46 @@ def send_mail(cfg: dict, pdf_path: str | None = None, test_only: bool = False, p
             if user and password:
                 s.login(user, password)
             s.send_message(msg)
+
+
+def friendly_error(exc: Exception, cfg: dict) -> str:
+    """Traduit une erreur SMTP/reseau en message comprehensible."""
+    host = (cfg.get("smtp_host") or "").lower()
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        if "gmail" in host or "google" in host:
+            return "Gmail refuse la connexion : il faut un « mot de passe d'application » (Compte Google → Sécurité → Validation en 2 étapes → Mots de passe d'application), pas ton mot de passe habituel."
+        if "outlook" in host or "office365" in host or "hotmail" in host:
+            return "Outlook refuse la connexion : vérifie l'identifiant (adresse complète) et active un mot de passe d'application si la validation en 2 étapes est activée."
+        return "Identifiant ou mot de passe refusé par le serveur mail (vérifie l'identifiant, souvent l'adresse complète)."
+    if isinstance(exc, ssl.SSLError):
+        return "Erreur de chiffrement : essaie l'autre mode de sécurité (STARTTLS avec le port 587, ou SSL/TLS avec le port 465)."
+    if isinstance(exc, (smtplib.SMTPConnectError, ConnectionRefusedError, TimeoutError, OSError)):
+        return "Impossible de joindre le serveur mail : vérifie le nom du serveur, le port et la sécurité (587 = STARTTLS, 465 = SSL/TLS)."
+    if isinstance(exc, smtplib.SMTPSenderRefused):
+        return "Le serveur refuse l'adresse d'expéditeur : elle doit correspondre à ton compte mail."
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        return "Le serveur refuse un des destinataires : vérifie les adresses."
+    if isinstance(exc, ValueError):
+        return str(exc)
+    return f"Erreur mail : {exc}"
+
+
+def check_connection(cfg: dict) -> None:
+    """Se connecte et s'authentifie sans envoyer de message."""
+    host = (cfg.get("smtp_host") or "").strip()
+    port = int(cfg.get("smtp_port") or 587)
+    user = (cfg.get("smtp_user") or "").strip()
+    password = cfg.get("smtp_password") or ""
+    if not host:
+        raise ValueError("Renseigne d'abord le serveur SMTP.")
+    security = cfg.get("smtp_security") or "starttls"
+    if security == "ssl":
+        with smtplib.SMTP_SSL(host, port, timeout=20, context=ssl.create_default_context()) as s:
+            if user and password:
+                s.login(user, password)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as s:
+            if security == "starttls":
+                s.starttls(context=ssl.create_default_context())
+            if user and password:
+                s.login(user, password)

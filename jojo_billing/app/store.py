@@ -23,7 +23,8 @@ DEFAULT_CONFIG = {
     "subscription_water_year": 0.0,
     "price_gas": 0.0,
     "subscription_gas_year": 0.0,
-    "sections": {},  # electricity, gas, water, solar, battery, presence, lights -> bool (absent = actif)
+    "sections": {},  # electricity, gas, water, solar, battery, presence, lights, highlights, compare, year -> bool
+    "layout": {"pages": "auto", "blocks": {}},  # pages: "auto" ou 1..4 ; blocks: {id_bloc: page (0 = auto)}
     "devices": {},  # entity/statistic id -> {"include": bool, "label": str}
     "persons": [],
     "lights": [],
@@ -78,8 +79,11 @@ def save_json(path, data) -> None:
         os.replace(tmp, path)
 
 
+SECTION_DEFAULTS = {"year": False}  # le reste est actif par defaut
+
+
 def section_on(cfg: dict, name: str) -> bool:
-    return bool((cfg.get("sections") or {}).get(name, True))
+    return bool((cfg.get("sections") or {}).get(name, SECTION_DEFAULTS.get(name, True)))
 
 
 def get_config() -> dict:

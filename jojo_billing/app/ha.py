@@ -137,7 +137,7 @@ class HA:
         ]
         return out
 
-    async def daily_stats(self, ids: list[str], start: datetime, end: datetime, tz):
+    async def daily_stats(self, ids: list[str], start: datetime, end: datetime, tz, period: str = "day"):
         """({stat_id: {'YYYY-MM-DD': valeur}}, {stat_id: unite}) ; energie en kWh, volumes en m3."""
         if not ids:
             return {}, {}
@@ -148,7 +148,7 @@ class HA:
                 "start_time": start.isoformat(),
                 "end_time": end.isoformat(),
                 "statistic_ids": ids,
-                "period": "day",
+                "period": period,
                 "types": ["change"],
             },
         ])
@@ -175,7 +175,7 @@ class HA:
                     s = datetime.fromtimestamp(s / 1000 if s > 1e11 else s, tz)
                 else:
                     s = datetime.fromisoformat(s).astimezone(tz)
-                key = s.strftime("%Y-%m-%d")
+                key = s.strftime("%Y-%m-%d" if period == "day" else "%Y-%m")
                 per_day[key] = per_day.get(key, 0.0) + float(ch) * f
             out[sid] = per_day
         for sid, (_, label) in conv.items():

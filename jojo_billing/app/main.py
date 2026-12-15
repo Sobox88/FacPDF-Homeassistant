@@ -3,16 +3,18 @@ import collections
 import logging
 import os
 import shutil
+import subprocess
+import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import Body, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 import report
 import store
 from ha import HA, intervals_to_daily
-from mailer import send_mail
+from mailer import check_connection, friendly_error, send_mail
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ALLOWED_IPS = {"172.30.32.2", "127.0.0.1", "::1"}  # ingress Supervisor uniquement
@@ -260,19 +262,121 @@ async def download(period: str):
 
 
 @app.post("/api/report/send")
-async def send(period: str, test_only: bool = False):
+async def send(period: str, test_only: bool = False, regenerate: bool = True):
     _period_ok(period)
     cfg = store.get_config()
     try:
         path = None
         if not test_only:
-            path = await _generate(period)
+            path = _pdf_path(period)
+            if regenerate or not os.path.exists(path):
+                path = await _generate(period)
         await asyncio.to_thread(send_mail, cfg, path, test_only, report.period_label(period))
     except Exception as exc:
-        log.error("Envoi mail échoué : %s", exc)
-        raise HTTPException(400, f"Envoi impossible : {exc}")
+        msg = friendly_error(exc, cfg)
+        log.error("Envoi mail échoué : %s (%s)", msg, exc)
+        raise HTTPException(400, msg)
     log.info("Mail %s envoyé à %s", "de test" if test_only else period, ", ".join(cfg.get("to_emails") or []))
     return {"status": "ok"}
+
+
+@app.post("/api/mail/check")
+async def mail_check(payload: dict = Body(default={})):
+    cfg = store.get_config()
+    cfg.update({k: v for k, v in (payload or {}).items() if k in cfg and (k != "smtp_password" or v)})
+    try:
+        await asyncio.to_thread(check_connection, cfg)
+    except Exception as exc:
+        raise HTTPException(400, friendly_error(exc, cfg))
+    return {"status": "ok", "message": "Connexion au serveur mail réussie ✔"}
+
+
+_raw_cache: dict = {}
+
+
+async def _raw_data(period: str, demo: bool):
+    """Donnees collectees (toutes sections) ; repli sur les donnees fictives si HA est injoignable."""
+    cfg = store.get_config()
+    if not demo:
+        hit = _raw_cache.get(period)
+        if hit and time.time() - hit[0] < 120:
+            return dict(hit[1]), "real"
+        try:
+            raw = await report.collect(ha, cfg, period)
+            _raw_cache[period] = (time.time(), raw)
+            return dict(raw), "real"
+        except Exception as exc:
+            log.warning("Plan de mise en page : données HA indisponibles (%s), repli sur la démo", exc)
+    return report.demo_data(cfg, period), "demo"
+
+
+@app.post("/api/layout/plan")
+async def layout_plan(period: str, payload: dict = Body(default={}), demo: bool = False):
+    """Simule la repartition des blocs sur les pages pour une mise en page (non enregistree)."""
+    _period_ok(period)
+    cfg = store.get_config()
+    if "layout" in payload:
+        cfg["layout"] = payload["layout"]
+    if "sections" in payload:
+        cfg["sections"] = payload["sections"]
+    data, source = await _raw_data(period, demo)
+    report.apply_sections(data, cfg)
+    descs = report.describe_blocks(data, cfg)
+    plan = report.plan_pages(descs, cfg["layout"])
+    return {"source": source, "blocks": [{"id": d["id"], "label": d["label"]} for d in descs],
+            "pages": report.plan_summary(plan)}
+
+
+@app.get("/api/report/preview")
+async def preview(period: str, page: int = 1):
+    _period_ok(period)
+    p = _pdf_path(period)
+    if not os.path.exists(p):
+        raise HTTPException(404, "PDF absent : génère-le d'abord")
+    base = os.path.join(store.DATA_DIR, f"preview_{period}_{int(page)}")
+    try:
+        await asyncio.to_thread(
+            subprocess.run, ["pdftoppm", "-r", "70", "-f", str(int(page)), "-l", str(int(page)), "-png", "-singlefile", p, base],
+            capture_output=True, check=True, timeout=60)
+        with open(base + ".png", "rb") as f:
+            content = f.read()
+        os.remove(base + ".png")
+    except FileNotFoundError:
+        raise HTTPException(501, "Aperçu indisponible (pdftoppm absent)")
+    except Exception as exc:
+        raise HTTPException(500, f"Aperçu impossible : {exc}")
+    return Response(content=content, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/report/pages")
+async def page_count(period: str):
+    _period_ok(period)
+    p = _pdf_path(period)
+    if not os.path.exists(p):
+        return {"pages": 0}
+    try:
+        out = await asyncio.to_thread(subprocess.run, ["pdfinfo", p], capture_output=True, text=True, timeout=30)
+        for line in out.stdout.splitlines():
+            if line.startswith("Pages:"):
+                return {"pages": int(line.split()[1])}
+    except Exception:
+        pass
+    return {"pages": 0}
+
+
+@app.get("/api/reports")
+async def list_reports():
+    items = []
+    if os.path.isdir(store.PDF_DIR):
+        for f in sorted(os.listdir(store.PDF_DIR), reverse=True):
+            if f.startswith("facture_") and f.endswith(".pdf"):
+                p = os.path.join(store.PDF_DIR, f)
+                per = f[8:-4]
+                items.append({"period": per, "label": report.period_label(per) if len(per) == 7 else per,
+                              "size_kb": round(os.path.getsize(p) / 1024),
+                              "modified": store.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%d/%m/%Y %H:%M")
+                              if hasattr(store, "datetime") else ""})
+    return items
 
 
 @app.get("/api/usage")

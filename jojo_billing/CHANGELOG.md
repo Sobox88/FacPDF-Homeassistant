@@ -18,3 +18,11 @@
 - Choix des sections affichées sur la facture ; la mise en page s'adapte.
 - Boutons « Tout cocher / Tout décocher » et filtres, tarifs et abonnements gaz et eau.
 - Logo JojoDomo discret en pied de page, icône de l'add-on.
+
+## 0.4.0
+- Gestionnaire de pages : nombre de pages, page de chaque bloc, redimensionnement automatique et alerte « page trop chargée ».
+- Nouvelles sections : faits marquants, comparaison (mois dernier / an dernier / prévision), évolution sur 12 mois.
+- Lumières remontées sur la page 2 quand c'est possible.
+- Configuration plus guidée : aides « ? », badges, préréglages mail, test de connexion avec messages clairs, filtres.
+- Historique des factures, vignettes d'aperçu des pages, renvoi par mail.
+- README illustré.
