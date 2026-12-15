@@ -26,3 +26,12 @@
 - Configuration plus guidée : aides « ? », badges, préréglages mail, test de connexion avec messages clairs, filtres.
 - Historique des factures, vignettes d'aperçu des pages, renvoi par mail.
 - README illustré.
+
+## 0.5.0
+- Variations ▲/▼ et % vs mois dernier / an dernier, discrètes, dans chaque carte (le bloc de comparaison disparaît).
+- Faits marquants placés avec le détail du mois.
+- Tableau d'électricité adaptatif : tous les appareils listés, 2 colonnes au-delà de 8 lignes, regroupement au-delà de 28 appareils.
+- Groupes d'équipements (ex. « Cuisine »).
+- Nouveau : bilan sur 12 à 48 mois (2e PDF d'une page), paramétrable, joignable à la facture (chaque mois ou une fois par an), historique et aperçu.
+- Solaire/batterie : la mini colonne montre ce qui a été évité d'acheter (solaire consommé + batterie restituée), sans double comptage.
+- release.ps1 : tag de version sur GitHub.

@@ -25,6 +25,10 @@ DEFAULT_CONFIG = {
     "subscription_gas_year": 0.0,
     "sections": {},  # electricity, gas, water, solar, battery, presence, lights, highlights, compare, year -> bool
     "layout": {"pages": "auto", "blocks": {}},  # pages: "auto" ou 1..4 ; blocks: {id_bloc: page (0 = auto)}
+    "groups": [],          # noms de groupes d'equipements (ex. "Cuisine")
+    "device_groups": {},   # id appareil -> nom de groupe (remplace le nom de l'appareil)
+    "recap": {"enabled": False, "months": 12, "when": "yearly",   # when : yearly | monthly | manual
+              "show": {"electricity": True, "gas": True, "water": True, "solar": True, "cost": True, "table": True}},
     "devices": {},  # entity/statistic id -> {"include": bool, "label": str}
     "persons": [],
     "lights": [],

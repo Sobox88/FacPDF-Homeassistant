@@ -24,14 +24,14 @@ MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao�
           "septembre", "octobre", "novembre", "décembre"]
 FONT_DIRS = ["/usr/share/fonts/dejavu", "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/TTF"]
 MAX_SERIES = 11
-SECTIONS = ["electricity", "gas", "water", "solar", "battery", "presence", "lights", "highlights", "compare", "year"]
+SECTIONS = ["electricity", "gas", "water", "solar", "battery", "presence", "lights", "highlights", "compare"]
 
 # ---- mise en page par blocs
-CANON = ["cards", "highlights", "compare", "elec", "gas", "water", "year", "detail", "presence", "lights"]
+CANON = ["cards", "elec", "gas", "water", "detail", "highlights", "presence", "lights"]
 BLOCK_LABELS = {"cards": "Cartes de synthèse", "highlights": "Faits marquants", "compare": "Comparaison aux mois précédents",
                 "elec": "Graphique électricité", "gas": "Graphique gaz", "water": "Graphique eau",
                 "year": "Évolution sur 12 mois", "detail": "Détail et coûts", "presence": "Présence", "lights": "Lumières"}
-CH = {"elec": 4.0, "gas": 2.4, "water": 2.9, "year": 2.5, "lights": 1.7}  # hauteurs de figure (pouces) pour 9,5 de large
+CH = {"elec": 4.0, "gas": 2.4, "water": 2.9, "lights": 1.7}  # hauteurs de figure (pouces) pour 9,5 de large
 PAGE1_TOP, OTHER_TOP, BOTTOM = 47.0, 20.0, 281.0
 SMIN_AUTO, SMIN_FIXED = 0.70, 0.55
 
@@ -113,7 +113,7 @@ def available_sections(info: dict, cfg: dict) -> dict:
            "battery": bool(info.get("battery")), "presence": bool(cfg.get("persons")),
            "lights": bool(cfg.get("lights"))}
     sec = {k: has[k] and store.section_on(cfg, k) for k in has}
-    sec.update({"highlights": False, "compare": False, "year": False})
+    sec.update({"highlights": False, "compare": False})
     return sec
 
 
@@ -130,12 +130,14 @@ async def collect(ha, cfg: dict, period: str) -> dict:
     sec = available_sections(info, cfg)
     dev_cfg = cfg.get("devices") or {}
 
+    grp = cfg.get("device_groups") or {}
+
     def chosen(devs):
         out = {}
         for d in devs:
             c = dev_cfg.get(d["id"], {})
             if c.get("include", True):
-                out[d["id"]] = (c.get("label") or d["name"]).strip() or d["name"]
+                out[d["id"]] = (grp.get(d["id"]) or c.get("label") or d["name"]).strip() or d["name"]
         return out
 
     elec_dev, water_dev = chosen(info["devices"]), chosen(info["water_devices"])
@@ -173,10 +175,18 @@ async def collect(ha, cfg: dict, period: str) -> dict:
         v = vals(per_day)
         water_series.append({"label": label, "vals": v, "total": sum(v)})
 
+    # solaire consomme en direct = production - injection - stockage (ce que le solaire a "efface" du reseau)
+    direct = {d: max(0.0, sol.get(d, 0.0) - exp.get(d, 0.0) - bat_c.get(d, 0.0)) for d in days}
+    dev_by_label = by_label(elec_dev)
+    dev_tot = {lab: sum(pd.values()) for lab, pd in dev_by_label.items()}
+    untracked = sum(max(0.0, e_total.get(d, 0.0) - sum(pd.get(d, 0.0) for pd in dev_by_label.values())) for d in days)
     data = {
         "period": period, "days": days, "sections": sec,
-        "elec_kwh": sum(e_total.values()), "elec_series": _series(days, by_label(elec_dev), e_total),
+        "elec_kwh": sum(e_total.values()), "elec_series": _series(days, dev_by_label, e_total),
+        "elec_devices": sorted(({"label": k, "total": v} for k, v in dev_tot.items()), key=lambda x: -x["total"]),
+        "elec_untracked_kwh": untracked,
         "elec_days": vals(e_total),
+        "solar_direct_days": vals(direct), "solar_direct_kwh": sum(direct.values()),
         "water_m3": sum(w_total.values()), "water_series": water_series, "water_days": vals(w_total),
         "gas_qty": sum(g_total.values()), "gas_days": vals(g_total),
         "gas_unit": next((units.get(x["id"]) for x in info["gas"] if units.get(x["id"])), "m³"),
@@ -185,8 +195,8 @@ async def collect(ha, cfg: dict, period: str) -> dict:
         "battery_days": vals(bat), "battery_kwh": sum(bat.values()), "battery_charge_kwh": sum(bat_c.values()),
         "monthly": None,
     }
-    # statistiques mensuelles (13 mois) : comparaisons + evolution sur l'annee
-    if store.section_on(cfg, "compare") or store.section_on(cfg, "year"):
+    # statistiques mensuelles (13 mois) : variations vs mois dernier / an dernier
+    if store.section_on(cfg, "compare"):
         try:
             ms = shift_month(period, -12)
             mstart = datetime(int(ms[:4]), int(ms[5:]), 1, tzinfo=tz)
@@ -218,10 +228,9 @@ def apply_sections(data: dict, cfg: dict) -> dict:
     """Active/desactive les sections selon la config (et selon ce qui existe dans HA)."""
     avail = data.get("avail") or {k: True for k in BASE_SECTIONS}
     sec = {k: bool(avail.get(k)) and store.section_on(cfg, k) for k in BASE_SECTIONS}
-    sec.update({"highlights": False, "compare": False, "year": False})
+    sec.update({"highlights": False, "compare": False})
     data["sections"] = sec
     sec["compare"] = store.section_on(cfg, "compare") and bool(compare_items(data))
-    sec["year"] = store.section_on(cfg, "year") and bool(year_series(data))
     sec["highlights"] = store.section_on(cfg, "highlights") and bool(highlight_tiles(data))
     return data
 
@@ -262,16 +271,19 @@ def demo_data(cfg: dict, period: str) -> dict:
     rnd = random.Random(42)
     days = days_in(period)
     names = ["Serveur / Box", "Lave-linge", "Micro-station", "Frigo / Congel", "Sèche-linge", "TV / Multimédia",
-             "Ordinateur", "Cuisson", "Divers", "Chauffage SDB"]
-    elec = [{"label": n, "vals": [max(0, rnd.gauss(3.2 - i * 0.28, 1.2)) for _ in days], "total": 0} for i, n in enumerate(names)]
-    elec.append({"label": OTHER, "vals": [rnd.uniform(7, 14) for _ in days], "total": 0})
+             "Ordinateur", "Cuisson", "Chauffe-eau", "Divers", "Chauffage SDB"]
+    elec = [{"label": n, "vals": [max(0, rnd.gauss(3.2 - i * 0.25, 1.2)) for _ in days], "total": 0} for i, n in enumerate(names)]
     water = [{"label": "Compteur général", "vals": [rnd.uniform(0.2, 0.5) for _ in days], "total": 0},
              {"label": "Maison", "vals": [rnd.uniform(0.15, 0.4) for _ in days], "total": 0},
              {"label": "Grange", "vals": [rnd.uniform(0.0, 0.15) for _ in days], "total": 0}]
     for s in elec + water:
         s["total"] = sum(s["vals"])
-    sol = [max(0, rnd.gauss(4, 3)) for _ in days]
-    bat = [max(0, rnd.gauss(1.5, 1)) for _ in days]
+    other_vals = [rnd.uniform(7, 14) for _ in days]
+    sol = [max(0, rnd.gauss(5, 3)) for _ in days]
+    exp = [v * 0.35 for v in sol]
+    bat_c = [v * 0.25 for v in sol]
+    direct = [max(0.0, a - b - c) for a, b, c in zip(sol, exp, bat_c)]
+    bat = [c * 0.9 for c in bat_c]
     gas = [max(0, rnd.gauss(9, 4)) for _ in days]
     persons = [{"id": "person.a", "name": "Alice", "minutes": 460 * 60, "photo": None},
                {"id": "person.b", "name": "Bruno", "minutes": 300 * 60, "photo": None},
@@ -279,22 +291,25 @@ def demo_data(cfg: dict, period: str) -> dict:
     lights = [{"id": f"light.{i}", "name": n, "minutes": m * 60} for i, (n, m) in
               enumerate([("Salle à manger", 210), ("Cuisine", 180), ("Couloir bas", 95), ("Chambre", 60),
                          ("Garage", 32), ("Bureau", 22)])]
-    ed = [sum(s["vals"][i] for s in elec) for i in range(len(days))]
+    ed = [sum(s["vals"][i] for s in elec) + other_vals[i] for i in range(len(days))]
+    series = elec + [{"label": OTHER, "vals": other_vals, "total": sum(other_vals)}]
     monthly = {"elec": {}, "gas": {}, "water": {}}
     season = {11: 1.0, 12: 1.1, 1: 1.15, 2: 1.1, 3: 1.0, 4: 0.9, 5: 0.8, 6: 0.75, 7: 0.75, 8: 0.75, 9: 0.8, 10: 0.92}
     for k in range(13):
         mo = shift_month(period, -12 + k)
-        f = season[int(mo[5:])] / season[int(period[5:])] * (len(days) and month_len(mo) / len(days))
+        f = season[int(mo[5:])] / season[int(period[5:])] * (month_len(mo) / len(days))
         monthly["elec"][mo] = sum(ed) * f * rnd.uniform(0.95, 1.05)
         monthly["gas"][mo] = sum(gas) * f * rnd.uniform(0.9, 1.1)
         monthly["water"][mo] = water[0]["total"] * f * rnd.uniform(0.92, 1.08)
-    monthly["elec"][period] = sum(ed)
     data = {"period": period, "days": days, "sections": {k: True for k in SECTIONS},
-            "elec_kwh": sum(ed), "elec_series": elec, "elec_days": ed,
+            "elec_kwh": sum(ed), "elec_series": series, "elec_days": ed,
+            "elec_devices": sorted(({"label": s["label"], "total": s["total"]} for s in elec), key=lambda x: -x["total"]),
+            "elec_untracked_kwh": sum(other_vals),
             "water_m3": water[0]["total"], "water_series": water, "water_days": water[0]["vals"],
             "gas_qty": sum(gas), "gas_days": gas, "gas_unit": "m³",
-            "solar_days": sol, "solar_kwh": sum(sol), "export_kwh": sum(sol) * 0.3, "has_export": True,
-            "battery_days": bat, "battery_kwh": sum(bat), "battery_charge_kwh": sum(bat) * 1.1,
+            "solar_days": sol, "solar_kwh": sum(sol), "export_kwh": sum(exp), "has_export": True,
+            "solar_direct_days": direct, "solar_direct_kwh": sum(direct),
+            "battery_days": bat, "battery_kwh": sum(bat), "battery_charge_kwh": sum(bat_c),
             "monthly": monthly, "persons": persons, "lights": lights,
             "light_days": [rnd.uniform(20, 50) for _ in days], "data_days": len(days), "lights_selected": 8}
     data["avail"] = {k: True for k in BASE_SECTIONS}
@@ -309,7 +324,7 @@ def costs(data: dict, cfg: dict) -> dict:
     def sub(key):
         return float(cfg.get(key) or 0) * n / dy
 
-    c = {"elec": 0.0, "gas": 0.0, "water": 0.0, "subs": 0.0, "avoided": 0.0}
+    c = {"elec": 0.0, "gas": 0.0, "water": 0.0, "subs": 0.0, "avoided_solar": 0.0, "avoided_batt": 0.0}
     price_kwh = float(cfg.get("price_kwh") or 0)
     if sec["electricity"]:
         c["elec"] = data["elec_kwh"] * price_kwh
@@ -320,9 +335,12 @@ def costs(data: dict, cfg: dict) -> dict:
     if sec["water"]:
         c["water"] = data["water_m3"] * float(cfg.get("price_water_m3") or 0)
         c["subs"] += sub("subscription_water_year")
+    # ce que le solaire (consomme en direct) et la batterie ont evite d'acheter au reseau
     if sec["solar"]:
-        used = max(0.0, data["solar_kwh"] - data["export_kwh"]) if data["has_export"] else data["solar_kwh"]
-        c["avoided"] = used * price_kwh
+        c["avoided_solar"] = data["solar_direct_kwh"] * price_kwh
+    if sec["battery"]:
+        c["avoided_batt"] = data["battery_kwh"] * price_kwh
+    c["avoided"] = c["avoided_solar"] + c["avoided_batt"]
     c["total"] = c["elec"] + c["gas"] + c["water"] + c["subs"]
     return c
 
@@ -360,7 +378,7 @@ def compare_items(data: dict) -> list[dict]:
             return (cur - ref) / ref * 100.0 if ref > 0 else None
         dp, dy = delta(shift_month(period, -1)), delta(shift_month(period, -12))
         if dp is not None or dy is not None:
-            items.append({"label": label, "unit": unit, "avg": cur, "prev": dp, "year": dy})
+            items.append({"key": key, "label": label, "unit": unit, "avg": cur, "prev": dp, "year": dy})
     return items
 
 
@@ -381,7 +399,7 @@ def highlight_tiles(data: dict) -> list[dict]:
         p = peak(data["elec_days"], calm=True)
         if p:
             tiles.append({"label": "JOUR LE PLUS CALME", "big": dmy(p[1]), "small": f"{num(p[0])} kWh seulement", "color": GOOD})
-        star = [s for s in data["elec_series"] if s["label"] != OTHER]
+        star = data.get("elec_devices") or []
         if star and data["elec_kwh"] > 0:
             s = max(star, key=lambda x: x["total"])
             tiles.append({"label": "APPAREIL STAR", "big": s["label"][:18], "small": f"{num(s['total'], 0)} kWh · {s['total'] / data['elec_kwh'] * 100:.0f} % du total", "color": "#3b82f6"})
@@ -403,18 +421,7 @@ def highlight_tiles(data: dict) -> list[dict]:
     return tiles[:4]
 
 
-def year_series(data: dict) -> list[dict]:
-    """Une serie par energie : les 12 derniers mois (jusqu'au mois de la facture)."""
-    monthly = data.get("monthly")
-    if not monthly:
-        return []
-    months = [shift_month(data["period"], -k) for k in range(11, -1, -1)]
-    out = []
-    for key, label, unit in _energy_list(data):
-        vals = [(monthly.get(key) or {}).get(mo) for mo in months]
-        if sum(1 for v in vals if v) >= 2:
-            out.append({"key": key, "label": label, "unit": unit, "months": months, "vals": [v or 0.0 for v in vals]})
-    return out
+
 
 
 def forecast(data: dict, cfg: dict, c: dict) -> float | None:
@@ -471,8 +478,8 @@ def elec_chart(data, s=1.0) -> io.BytesIO:
         xs = [i + 0.2 for i in x]
         b2 = [0.0] * len(days)
         if sec["solar"]:
-            ax.bar(xs, data["solar_days"], bottom=b2, width=0.2, color=SOLAR, label="Solaire produit")
-            b2 = [a + b for a, b in zip(b2, data["solar_days"])]
+            ax.bar(xs, data["solar_direct_days"], bottom=b2, width=0.2, color=SOLAR, label="Solaire consommé")
+            b2 = [a + b for a, b in zip(b2, data["solar_direct_days"])]
         if sec["battery"]:
             ax.bar(xs, data["battery_days"], bottom=b2, width=0.2, color=BATT, label="Batterie restituée")
     _style(ax)
@@ -515,21 +522,7 @@ def water_chart(data, s=1.0) -> io.BytesIO:
     return _png(fig)
 
 
-def year_chart(data, s=1.0) -> io.BytesIO:
-    series = year_series(data)
-    fig, axes = plt.subplots(1, len(series), figsize=(9.5, CH["year"] * s), dpi=150)
-    axes = [axes] if len(series) == 1 else list(axes)
-    colors = {"elec": ORANGE, "gas": GAS, "water": TEAL}
-    for ax, sr in zip(axes, series):
-        n = len(sr["vals"])
-        cols = [colors[sr["key"]]] * n
-        ax.bar(range(n), sr["vals"], color=[c + "99" for c in cols[:-1]] + [cols[-1]], width=0.72)
-        _style(ax)
-        ax.set_xticks(range(n))
-        ax.set_xticklabels([MONTHS[int(m[5:]) - 1][:1].upper() for m in sr["months"]], fontsize=7)
-        ax.set_title(f"{sr['label']} ({sr['unit']} / mois)", loc="left", fontsize=9, fontweight="bold", color=INK)
-    fig.tight_layout()
-    return _png(fig)
+
 
 
 def light_chart(vals, days, s=1.0) -> io.BytesIO:
@@ -596,22 +589,52 @@ def _rgb(hexcolor: str):
 
 # ---------------------------------------------------------------- blocs : description (hauteurs) et planification
 
+def delta_txt(v):
+    """(texte, couleur) pour une variation en % ; None si inconnue."""
+    if v is None:
+        return None
+    arrow = "▲" if v > 0.5 else ("▼" if v < -0.5 else "=")
+    col = "#64748b" if abs(v) <= 0.5 else (BAD if v > 0 else GOOD)
+    return f"{arrow} {v:+.0f} %".replace("-", "−"), col
+
+
 def card_list(data, cfg, c):
+    """[(titre, gros, petit, couleur, (variation_mois_dernier, variation_an_dernier) | None)]"""
     sec = data["sections"]
+    var = {it["key"]: (it["prev"], it["year"]) for it in compare_items(data)} if sec.get("compare") else {}
     cards = []
     if sec["electricity"]:
-        cards.append(("ÉLECTRICITÉ", f"{num(data['elec_kwh'], 0)} kWh", eur(c["elec"]), ORANGE))
+        cards.append(("ÉLECTRICITÉ", f"{num(data['elec_kwh'], 0)} kWh", eur(c["elec"]), ORANGE, var.get("elec")))
     if sec["gas"]:
-        cards.append(("GAZ", f"{num(data['gas_qty'], 1 if data['gas_unit'] != 'kWh' else 0)} {data['gas_unit']}", eur(c["gas"]), GAS))
+        cards.append(("GAZ", f"{num(data['gas_qty'], 1 if data['gas_unit'] != 'kWh' else 0)} {data['gas_unit']}", eur(c["gas"]), GAS, var.get("gas")))
     if sec["water"]:
-        cards.append(("EAU", f"{num(data['water_m3'], 2)} m³", eur(c["water"]), TEAL))
+        cards.append(("EAU", f"{num(data['water_m3'], 2)} m³", eur(c["water"]), TEAL, var.get("water")))
     if sec["solar"]:
-        cards.append(("SOLAIRE", f"{num(data['solar_kwh'], 0)} kWh", f"≈ {eur(c['avoided'])} évités", SOLAR))
+        cards.append(("SOLAIRE PRODUIT", f"{num(data['solar_kwh'], 0)} kWh", f"{num(data['solar_direct_kwh'], 0)} kWh consommés · ≈ {eur(c['avoided_solar'])}", SOLAR, None))
     if sec["battery"]:
-        cards.append(("BATTERIE", f"{num(data['battery_kwh'], 0)} kWh", "restitués par la batterie", BATT))
+        cards.append(("BATTERIE RESTITUÉE", f"{num(data['battery_kwh'], 0)} kWh", f"{num(data['battery_charge_kwh'], 0)} kWh stockés · ≈ {eur(c['avoided_batt'])}", BATT, None))
     if sec["electricity"] or sec["gas"] or sec["water"]:
-        cards.append(("TOTAL", eur(c["total"]), f"dont abonnements {eur(c['subs'])}", INK))
+        cards.append(("TOTAL", eur(c["total"]), f"dont abonnements {eur(c['subs'])}", INK, None))
     return cards
+
+
+TABLE_MAX_ROWS = 28   # au-dela, les plus petits appareils sont regroupes
+
+
+def table_rows(data):
+    """Lignes du tableau electricite : tous les appareils (tries), 'Autres appareils (n)' si trop nombreux, puis le non suivi."""
+    devs = list(data.get("elec_devices") or [])
+    rows = [{"label": d["label"], "total": d["total"]} for d in devs]
+    if len(rows) > TABLE_MAX_ROWS:
+        rest = rows[TABLE_MAX_ROWS:]
+        rows = rows[:TABLE_MAX_ROWS] + [{"label": f"Autres appareils ({len(rest)})", "total": sum(x["total"] for x in rest)}]
+    if data.get("elec_untracked_kwh", 0) > 0.0005:
+        rows.append({"label": OTHER, "total": data["elec_untracked_kwh"]})
+    return rows
+
+
+def table_cols(n_rows: int) -> int:
+    return 1 if n_rows <= 8 else 2
 
 
 def other_series(data):
@@ -637,10 +660,13 @@ def detail_notes(data, cfg, c) -> str:
     if sec["water"] and len(data["water_series"]) > 1:
         notes.append("Eau facturée sur le compteur général ; le détail par poste est donné à titre indicatif.")
     if sec["solar"]:
-        inj = f", dont {num(data['export_kwh'], 0)} kWh injectés" if data["has_export"] else ""
-        notes.append(f"Solaire : {num(data['solar_kwh'], 0)} kWh produits{inj}, soit environ {eur(c['avoided'])} d'achat évité (non déduit du total).")
+        inj = f", {num(data['export_kwh'], 0)} kWh injectés dans le réseau" if data["has_export"] else ""
+        sto = f", {num(data['battery_charge_kwh'], 0)} kWh stockés dans la batterie" if sec["battery"] else ""
+        notes.append(f"Solaire : {num(data['solar_kwh'], 0)} kWh produits, dont {num(data['solar_direct_kwh'], 0)} kWh consommés directement{sto}{inj}.")
     if sec["battery"]:
-        notes.append(f"Batterie : {num(data['battery_kwh'], 0)} kWh restitués, {num(data['battery_charge_kwh'], 0)} kWh stockés.")
+        notes.append(f"Batterie : {num(data['battery_kwh'], 0)} kWh restitués (surplus solaire stocké puis utilisé quand le soleil manque).")
+    if sec["solar"] or sec["battery"]:
+        notes.append(f"Achat d'électricité évité grâce au solaire et à la batterie : environ {eur(c['avoided'])} (information, non déduite du total).")
     return " ".join(notes)
 
 
@@ -666,28 +692,24 @@ def describe_blocks(data: dict, cfg: dict) -> list[dict]:
     cards = card_list(data, cfg, c)
     if cards:
         rows_n = -(-len(cards) // 3)
-        other = other_series(data)
-        extra = (6 if sec["electricity"] and other and other["total"] > 0 else 0) + (6 if forecast(data, cfg, c) and sec["compare"] else 0)
+        extra = (6 if sec["electricity"] and data.get("elec_untracked_kwh", 0) > 0 else 0) + (6 if forecast(data, cfg, c) and sec["compare"] else 0)
         out.append({"id": "cards", "fixed": 30.0 * rows_n + extra, "scal": 0.0})
-    if sec["highlights"]:
-        out.append({"id": "highlights", "fixed": 29.0, "scal": 0.0})
-    if sec["compare"]:
-        out.append({"id": "compare", "fixed": 29.0, "scal": 0.0})
     for key, sk in (("elec", "electricity"), ("gas", "gas"), ("water", "water")):
         if sec[sk]:
             out.append({"id": key, "fixed": 3.0, "scal": 190 * CH[key] / 9.5})
-    if sec["year"]:
-        out.append({"id": "year", "fixed": 3.0, "scal": 190 * CH["year"] / 9.5})
     if has_cost:
-        rows = len([s for s in data["elec_series"] if s["label"] != OTHER]) + (1 if other_series(data) else 0)
         fixed = 17.0 + 5.5 * len(detail_lines(data, c)) + 1.5 + 11
         scal = 0.0
         if sec["electricity"]:
+            n_rows = len(table_rows(data))
+            per_col = -(-n_rows // table_cols(n_rows))
             fixed += 8 + 7 + 4
-            scal = 6.2 * rows
+            scal = 6.2 * per_col
         notes = detail_notes(data, cfg, c)
         fixed += (3.8 * (-(-len(notes) // 150)) + 5) if notes else 0
         out.append({"id": "detail", "fixed": fixed, "scal": scal})
+    if sec["highlights"]:
+        out.append({"id": "highlights", "fixed": 29.0, "scal": 0.0})
     if sec["presence"] and data["persons"]:
         out.append({"id": "presence", "fixed": 9 + 24.0 * (-(-min(6, len(data["persons"])) // 3)) + 12, "scal": 0.0})
     if sec["lights"] and data["lights"]:
@@ -795,6 +817,10 @@ class Doc(FPDF):
                 pass
 
 
+def pdf_w(R, text: str) -> float:
+    return R.pdf.get_string_width(R.t(text))
+
+
 class Renderer:
     def __init__(self, data, cfg):
         self.data, self.cfg = data, cfg
@@ -883,23 +909,41 @@ class Renderer:
         rows_n = -(-len(cards) // 3)
         per_row = -(-len(cards) // rows_n)
         idx = 0
-        for r in range(rows_n):
+        for rr in range(rows_n):
             row = cards[idx: idx + per_row]
             idx += per_row
             cw = (190 - 5 * (len(row) - 1)) / len(row)
-            for i, (lab, big, small, col) in enumerate(row):
+            for i, (lab, big, small, col, var) in enumerate(row):
                 cx = 10 + i * (cw + 5)
                 self.fill("#f1f5f9")
                 self.pdf.rect(cx, y, cw, 25, "F")
                 self.fill(col)
                 self.pdf.rect(cx, y, 1.6, 25, "F")
-                self.txt(cx + 5, y + 3, cw - 6, 4, lab, "", "B", 7.5, "#64748b")
-                self.txt(cx + 5, y + 9, cw - 6, 8, big, "", "B", 15 if len(big) < 14 else 12.5, INK)
-                self.txt(cx + 5, y + 18, cw - 6, 4, small, "", "", 8, "#64748b")
+                self.txt(cx + 5, y + 2.5, cw - 6, 4, lab, "", "B", 7.5, "#64748b")
+                self.txt(cx + 5, y + 7.5, cw - 6, 8, big, "", "B", 15 if len(big) < 14 else 12.5, INK)
+                self.txt(cx + 5, y + 15.5, cw - 6, 4, small, "", "", 7.5 if len(small) > 34 else 8, "#64748b")
+                if var:  # variations discretes : fleche + % vs mois dernier / an dernier
+                    x = cx + 5
+                    for v, lab2 in ((var[0], "mois dern."), (var[1], "an dern.")):
+                        d = delta_txt(v)
+                        if not d:
+                            continue
+                        self.font("B", 6.6, d[1])
+                        w1 = pdf_w(self, d[0]) + 0.8
+                        self.font("", 6.1, "#94a3b8")
+                        w2 = pdf_w(self, lab2) + 2.6
+                        if x + w1 + w2 > cx + cw - 2 and x > cx + 5:   # pas la place : on ne garde que la fleche
+                            lab2, w2 = "", 2.6
+                        self.pdf.set_xy(x, y + 20.3)
+                        self.font("B", 6.6, d[1])
+                        self.pdf.cell(w1, 3.6, self.t(d[0]))
+                        self.font("", 6.1, "#94a3b8")
+                        self.pdf.cell(w2, 3.6, lab2)
+                        x += w1 + w2
             y += 30
-        other = other_series(data)
-        if sec["electricity"] and other and other["total"] > 0:
-            self.txt(10, y - 1, 190, 5, f"Dont {num(other['total'], 0)} kWh ({other['total'] / (data['elec_kwh'] or 1) * 100:.0f} %) non attribués à un appareil suivi.",
+        if sec["electricity"] and data.get("elec_untracked_kwh", 0) > 0:
+            u = data["elec_untracked_kwh"]
+            self.txt(10, y - 1, 190, 5, f"Dont {num(u, 0)} kWh ({u / (data['elec_kwh'] or 1) * 100:.0f} %) non attribués à un appareil suivi.",
                      "L", "", 8.5, "#64748b")
             y += 6
         fc = forecast(data, cfg, c)
@@ -924,28 +968,6 @@ class Renderer:
             self.txt(x + 4, y + 12.5, w - 5, 4, t["small"], "", "", 7, "#64748b")
         return y + 21
 
-    def draw_compare(self, y, s):
-        items = compare_items(self.data)
-        self.title_bar(y, "Par rapport aux mois précédents", "moyenne par jour")
-        y += 8
-        w = (190 - 5 * (len(items) - 1)) / len(items)
-
-        def fmt(v):
-            return "—" if v is None else f"{'▲' if v > 0.5 else ('▼' if v < -0.5 else '=')} {v:+.0f} %".replace("+", "+").replace("-", "−")
-
-        def col(v):
-            return "#64748b" if v is None or abs(v) <= 0.5 else (BAD if v > 0 else GOOD)
-        for i, it in enumerate(items):
-            x = 10 + i * (w + 5)
-            self.fill("#f8fafc")
-            self.pdf.rect(x, y, w, 18, "F")
-            self.txt(x + 4, y + 1.5, w - 5, 4, f"{it['label'].upper()}  ·  {num(it['avg'], 1)} {it['unit']}/j", "", "B", 6.8, "#64748b")
-            self.txt(x + 4, y + 6.2, w / 2 - 4, 6, fmt(it["prev"]), "", "B", 11, col(it["prev"]))
-            self.txt(x + 4, y + 12.8, w / 2 - 4, 4, "vs mois dernier", "", "", 6.8, "#64748b")
-            self.txt(x + w / 2 + 1, y + 6.2, w / 2 - 4, 6, fmt(it["year"]), "", "B", 11, col(it["year"]))
-            self.txt(x + w / 2 + 1, y + 12.8, w / 2 - 4, 4, "vs l'an dernier", "", "", 6.8, "#64748b")
-        return y + 21
-
     def _chart(self, y, buf, base_h, s):
         h = 190 * base_h * s / 9.5
         self.pdf.image(buf, x=10, y=y, w=190)
@@ -960,9 +982,6 @@ class Renderer:
     def draw_water(self, y, s):
         return self._chart(y, water_chart(self.data, s), CH["water"], s)
 
-    def draw_year(self, y, s):
-        return self._chart(y, year_chart(self.data, s), CH["year"], s)
-
     def draw_detail(self, y, s):
         data, cfg, c, sec, pdf = self.data, self.cfg, self.c, self.sec, self.pdf
         rh = 6.2 * s
@@ -973,26 +992,45 @@ class Renderer:
         y += 17
         ek = data["elec_kwh"] or 1
         if sec["electricity"]:
-            other = other_series(data)
-            rows = sorted([x for x in data["elec_series"] if x["label"] != OTHER], key=lambda x: -x["total"])
-            if other:
-                rows.append(other)
-            self.fill(TEAL)
-            pdf.rect(10, y, 190, 8, "F")
-            self.txt(12, y, 100, 8, "Électricité par poste", "L", "B", 10, "#ffffff")
-            self.txt(110, y, 30, 8, "kWh", "R", "B", 10, "#ffffff")
-            self.txt(140, y, 30, 8, "EUR", "R", "B", 10, "#ffffff")
-            self.txt(170, y, 28, 8, "Part", "R", "B", 10, "#ffffff")
-            y += 8
-            for i, r in enumerate(rows):
-                if i % 2 == 1:
-                    self.fill("#f1f5f9")
-                    pdf.rect(10, y, 190, rh, "F")
-                self.txt(12, y, 100, rh, r["label"], "L", "", fs)
-                self.txt(110, y, 30, rh, num(r["total"]), "R", "", fs)
-                self.txt(140, y, 30, rh, num(r["total"] * self.price_kwh, 2), "R", "", fs)
-                self.txt(170, y, 28, rh, f"{r['total'] / ek * 100:.0f} %", "R", "", fs)
-                y += rh
+            rows = table_rows(data)
+            ncol = table_cols(len(rows))
+            per_col = -(-len(rows) // ncol)
+            if ncol == 1:
+                self.fill(TEAL)
+                pdf.rect(10, y, 190, 8, "F")
+                self.txt(12, y, 100, 8, "Électricité par poste", "L", "B", 10, "#ffffff")
+                self.txt(110, y, 30, 8, "kWh", "R", "B", 10, "#ffffff")
+                self.txt(140, y, 30, 8, "EUR", "R", "B", 10, "#ffffff")
+                self.txt(170, y, 28, 8, "Part", "R", "B", 10, "#ffffff")
+                for i, rw in enumerate(rows):
+                    yy = y + 8 + i * rh
+                    if i % 2 == 1:
+                        self.fill("#f1f5f9")
+                        pdf.rect(10, yy, 190, rh, "F")
+                    self.txt(12, yy, 100, rh, rw["label"], "L", "", fs)
+                    self.txt(110, yy, 30, rh, num(rw["total"]), "R", "", fs)
+                    self.txt(140, yy, 30, rh, num(rw["total"] * self.price_kwh, 2), "R", "", fs)
+                    self.txt(170, yy, 28, rh, f"{rw['total'] / ek * 100:.0f} %", "R", "", fs)
+                y += 8 + per_col * rh
+            else:  # beaucoup d'appareils : deux colonnes
+                for k in range(2):
+                    x0 = 10 + k * 97
+                    self.fill(TEAL)
+                    pdf.rect(x0, y, 93, 8, "F")
+                    self.txt(x0 + 2, y, 38, 8, "Poste", "L", "B", 9, "#ffffff")
+                    self.txt(x0 + 38, y, 17, 8, "kWh", "R", "B", 9, "#ffffff")
+                    self.txt(x0 + 55, y, 20, 8, "EUR", "R", "B", 9, "#ffffff")
+                    self.txt(x0 + 75, y, 16, 8, "Part", "R", "B", 9, "#ffffff")
+                    for i, rw in enumerate(rows[k * per_col:(k + 1) * per_col]):
+                        yy = y + 8 + i * rh
+                        if i % 2 == 1:
+                            self.fill("#f1f5f9")
+                            pdf.rect(x0, yy, 93, rh, "F")
+                        self.txt(x0 + 2, yy, 38, rh, rw["label"][:24], "L", "", fs * 0.95)
+                        self.txt(x0 + 38, yy, 17, rh, num(rw["total"]), "R", "", fs * 0.95)
+                        self.txt(x0 + 55, yy, 20, rh, num(rw["total"] * self.price_kwh, 2), "R", "", fs * 0.95)
+                        self.txt(x0 + 75, yy, 16, rh, f"{rw['total'] / ek * 100:.0f} %", "R", "", fs * 0.95)
+                y += 8 + per_col * rh
             self.fill("#e2e8f0")
             pdf.rect(10, y, 190, 7, "F")
             self.txt(12, y, 100, 7, "Total électricité", "L", "B", 9.5)
@@ -1079,8 +1117,8 @@ def build_pdf(data: dict, cfg: dict, path: str, plan: list[dict] | None = None) 
     descs = describe_blocks(data, cfg)
     plan = plan or plan_pages(descs, cfg.get("layout"))
     R = Renderer(data, cfg)
-    draw = {"cards": R.draw_cards, "highlights": R.draw_highlights, "compare": R.draw_compare, "elec": R.draw_elec,
-            "gas": R.draw_gas, "water": R.draw_water, "year": R.draw_year, "detail": R.draw_detail,
+    draw = {"cards": R.draw_cards, "highlights": R.draw_highlights, "elec": R.draw_elec,
+            "gas": R.draw_gas, "water": R.draw_water, "detail": R.draw_detail,
             "presence": R.draw_presence, "lights": R.draw_lights}
     y = R.header()
     for pi, page in enumerate(plan):

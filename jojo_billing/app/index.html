@@ -65,6 +65,7 @@
       <button class="sec" onclick="send(true)">Mail de test</button>
       <button class="sec" onclick="generate(true)">Aperçu avec données fictives</button>
     </div>
+    <label class="chk" id="attach_row" style="display:none;margin-top:8px"><input type="checkbox" id="attach_recap"> Joindre le bilan à l'envoi par mail</label>
     <div id="status">Prêt. Commence par « Aperçu avec données fictives » pour voir à quoi ressemble la facture.</div>
     <div class="thumbs" id="thumbs"></div>
   </div>
@@ -120,11 +121,33 @@
     <h2>Énergies <span class="badge" id="b_energy"></span><button class="q" onclick="hint(this)">?</button></h2>
     <div class="hint" hidden>Ces données viennent du tableau de bord Énergie de Home Assistant (Paramètres → Tableaux de bord → Énergie). Ajoute-y ton compteur réseau, ton gaz, ton eau, tes appareils… puis reviens ici. Après un ajout, HA peut mettre jusqu'à 2 heures à fournir les premières données.</div>
     <div id="energy_src"><small>Chargement…</small></div>
+    <h3>🗂 Groupes d'équipements <button class="q" onclick="hint(this)">?</button></h3>
+    <div class="hint" hidden>Regroupe plusieurs appareils sur une seule ligne de la facture (ex. « Cuisine » = four + plaque + lave-vaisselle). Crée un groupe ici, puis choisis-le dans la colonne « Groupe » de chaque appareil.</div>
+    <div id="groups_box"></div>
     <div class="grid" style="margin-top:10px">
       <div><h3>⚡ Appareils électriques</h3><div id="dev_elec_box"></div></div>
       <div><h3>💧 Appareils d'eau</h3><div id="dev_water_box"></div></div>
     </div>
     <small>Renomme un appareil pour l'afficher autrement. Plusieurs appareils avec <b>exactement le même nom</b> sont regroupés sur une seule ligne.</small>
+  </div>
+
+  <div class="card">
+    <h2>Bilan sur plusieurs années (2ᵉ PDF) <span class="badge" id="b_recap"></span><button class="q" onclick="hint(this)">?</button></h2>
+    <div class="hint" hidden>Un PDF d'une page qui résume ta consommation et ton coût sur 12, 24, 36 ou 48 mois, avec des courbes par année pour comparer d'une année sur l'autre. Il s'appuie sur les statistiques long terme de HA : tout l'historique conservé par HA est utilisable. Active-le pour pouvoir le joindre à la facture.</div>
+    <label class="chk"><input type="checkbox" id="rc_enabled" onchange="badges()"> Activer le bilan</label>
+    <div class="grid" style="margin-top:8px">
+      <div><label>Période couverte</label><select id="rc_months" onchange="badges()"><option value="12">12 mois</option><option value="24">24 mois (2 ans)</option><option value="36">36 mois (3 ans)</option><option value="48">48 mois (4 ans)</option></select></div>
+      <div><label>Envoi automatique</label><select id="rc_when"><option value="yearly">Une fois par an (avec la facture de décembre)</option><option value="monthly">Avec chaque facture mensuelle</option><option value="manual">Jamais automatiquement</option></select></div>
+    </div>
+    <h3>Contenu du bilan</h3>
+    <div class="grid" id="rc_show"></div>
+    <div class="btns">
+      <button onclick="genRecap(false)">Générer le bilan</button>
+      <button class="sec" onclick="genRecap(true)">Aperçu fictif</button>
+      <button class="sec" onclick="download(null,'recap')">Télécharger</button>
+      <button class="ok" onclick="send(false,null,true,'recap')">Envoyer le bilan par mail</button>
+    </div>
+    <div class="thumbs" id="thumbs_recap"></div>
   </div>
 
   <div class="card">
@@ -175,8 +198,8 @@ const SECS = [
   ["electricity","⚡ Électricité","consommation, par appareil"], ["gas","🔥 Gaz","consommation"], ["water","💧 Eau","compteur général et appareils"],
   ["solar","☀️ Solaire","production, mini colonne par jour"], ["battery","🔋 Batterie","énergie restituée"],
   ["presence","👤 Présence","temps passé à la maison"], ["lights","💡 Lumières","temps d'allumage"],
-  ["highlights","✨ Faits marquants","jour le plus gourmand, appareil star…"], ["compare","📈 Comparaison","vs mois dernier et an dernier"], ["year","📅 Évolution 12 mois","barres par mois"]];
-const DEF_OFF = { year: true };
+  ["highlights","✨ Faits marquants","jour le plus gourmand, appareil star… (avec le détail du mois)"], ["compare","📈 Variations","▲▼ vs mois dernier et an dernier, dans les cartes"]];
+const DEF_OFF = {};
 const PRESETS = { gmail:["smtp.gmail.com",587,"starttls"], ovh:["ssl0.ovh.net",587,"starttls"], outlook:["smtp-mail.outlook.com",587,"starttls"],
                   free:["smtp.free.fr",587,"starttls"], orange:["smtp.orange.fr",465,"ssl"], icloud:["smtp.mail.me.com",587,"starttls"] };
 
@@ -189,15 +212,20 @@ async function call(path, opts) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const val = id => $(id).value;
-function hint(btn) { let n = btn.closest("h2,label"); n = n.nextElementSibling; while (n && !n.classList.contains("hint")) n = n.nextElementSibling; if (n) n.hidden = !n.hidden; }
+function hint(btn) { let n = btn.closest("h2,h3,label"); n = n.nextElementSibling; while (n && !n.classList.contains("hint")) n = n.nextElementSibling; if (n) n.hidden = !n.hidden; }
 
 /* ---- listes avec filtre + tout cocher ---- */
 function listBox(boxId, listId, items, selected, withLabels) {
   const sel = new Set(selected || []);
   const rows = items.map(i => {
     const c = (cfg.devices || {})[i.id] || {};
-    if (withLabels) return `<tr data-id="${esc(i.id)}" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
-        <td><input type="text" value="${esc(c.label || i.name)}"><small>${esc(i.id)}</small></td></tr>`;
+    if (withLabels) {
+      const g = (cfg.device_groups || {})[i.id] || "";
+      const opts = `<option value="">— aucun —</option>` + groupsState.map(n => `<option value="${esc(n)}" ${n === g ? "selected" : ""}>${esc(n)}</option>`).join("");
+      return `<tr data-id="${esc(i.id)}" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
+        <td><input type="text" value="${esc(c.label || i.name)}" ${g ? "disabled" : ""}><small>${esc(i.id)}</small></td>
+        <td style="width:130px"><select class="grp" onchange="grpPick(this)">${opts}</select></td></tr>`;
+    }
     return `<label class="chk" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><input type="checkbox" value="${esc(i.id)}" ${sel.has(i.id) ? "checked" : ""} onchange="badges()"> ${esc(i.name)} <small>${esc(i.id)}</small></label>`;
   }).join("");
   $(boxId).innerHTML = items.length
@@ -216,6 +244,35 @@ function collectDevices(...ids) {
   }));
   return out;
 }
+function collectDeviceGroups(...ids) {
+  const out = {};
+  ids.forEach(id => document.querySelectorAll(`#${id} tr`).forEach(tr => { const g = tr.querySelector("select.grp").value; if (g) out[tr.dataset.id] = g; }));
+  return out;
+}
+
+/* ---- groupes d'equipements ---- */
+let groupsState = [];
+function grpPick(sel) { sel.closest("tr").querySelector("input[type=text]").disabled = !!sel.value; }
+function captureDevices() {
+  if (!(ent && ent.energy)) return;
+  cfg.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") };
+  cfg.device_groups = collectDeviceGroups("dev_elec", "dev_water");
+}
+function renderDeviceLists() {
+  const e = ent && ent.energy; if (!e) return;
+  listBox("dev_elec_box", "dev_elec", e.devices, null, true);
+  listBox("dev_water_box", "dev_water", e.water_devices, null, true);
+}
+function renderGroups() {
+  $("groups_box").innerHTML = groupsState.map((g, i) => `<span class="chip" style="padding:2px 4px"><input type="text" value="${esc(g)}" style="width:130px;padding:2px 6px" onchange="renameGroup(${i},this.value)">
+      <button class="red mini" onclick="delGroup(${i})" title="Supprimer ce groupe">×</button></span>`).join("")
+    + `<span style="display:inline-flex;gap:6px;margin-left:6px"><input type="text" id="new_group" placeholder="Nouveau groupe…" style="width:150px;padding:4px 6px"><button class="sec mini" onclick="addGroup()">Ajouter</button></span>`;
+}
+function addGroup() { const n = val("new_group").trim(); if (!n || groupsState.includes(n)) return; captureDevices(); groupsState.push(n); renderGroups(); renderDeviceLists(); }
+function delGroup(i) { captureDevices(); const n = groupsState[i]; groupsState.splice(i, 1);
+  Object.keys(cfg.device_groups || {}).forEach(k => { if (cfg.device_groups[k] === n) delete cfg.device_groups[k]; }); renderGroups(); renderDeviceLists(); }
+function renameGroup(i, v) { v = v.trim(); if (!v || groupsState.includes(v)) { renderGroups(); return; } captureDevices(); const old = groupsState[i]; groupsState[i] = v;
+  Object.keys(cfg.device_groups || {}).forEach(k => { if (cfg.device_groups[k] === old) cfg.device_groups[k] = v; }); renderGroups(); renderDeviceLists(); }
 
 /* ---- sections ---- */
 function availability() {
@@ -276,6 +333,9 @@ function badges() {
   setBadge("b_pres", np || nl ? "good" : "warn", np || nl ? `✓ ${np} personne(s), ${nl} lumière(s)` : "⚠ rien de sélectionné");
   const mailOk = val("smtp_host") && val("from_email") && val("to_emails").trim();
   setBadge("b_mail", mailOk ? "good" : "warn", mailOk ? "✓ configuré" : "⚠ serveur, expéditeur et destinataires à compléter");
+  const rcOn = $("rc_enabled").checked;
+  setBadge("b_recap", "good", rcOn ? `✓ activé · ${val("rc_months")} mois` : "désactivé (optionnel)");
+  $("attach_row").style.display = rcOn ? "" : "none";
   const ns = Object.values(currentSections()).filter(Boolean).length;
   setBadge("b_sections", "good", `${ns} section(s) active(s)`);
 }
@@ -303,6 +363,12 @@ async function init() {
   $("auto_send").checked = !!cfg.auto_send;
   $("pwd_hint").textContent = cfg.smtp_password_set ? "(enregistré — laisser vide pour le garder)" : "";
   $("smtp_password").value = "";
+  groupsState = [...(cfg.groups || [])];
+  renderGroups();
+  const rc = cfg.recap || {};
+  $("rc_enabled").checked = !!rc.enabled; $("rc_months").value = String(rc.months || 12); $("rc_when").value = rc.when || "yearly";
+  const RC = [["electricity","⚡ Électricité"],["gas","🔥 Gaz"],["water","💧 Eau"],["solar","☀️ Solaire"],["cost","💶 Coût estimé"],["table","🧮 Tableau par année"]];
+  $("rc_show").innerHTML = RC.map(([k, l]) => `<label class="chk"><input type="checkbox" data-rc="${k}" ${(rc.show || {})[k] === false ? "" : "checked"}> ${l}</label>`).join("");
   layoutState = cfg.layout || { pages: "auto", blocks: {} };
   $("pages_sel").value = String(layoutState.pages || "auto");
   showLogo();
@@ -314,8 +380,7 @@ async function init() {
     if (e) {
       $("energy_src").innerHTML = srcLine("Réseau (consommation)", e.grid) + srcLine("Réseau (injection)", e.export) + srcLine("Solaire", e.solar)
         + srcLine("Batterie", e.battery) + srcLine("Gaz", e.gas) + srcLine("Eau", e.water);
-      listBox("dev_elec_box", "dev_elec", e.devices, null, true);
-      listBox("dev_water_box", "dev_water", e.water_devices, null, true);
+      renderDeviceLists();
     } else {
       $("energy_src").innerHTML = `<div class="err">Tableau de bord Énergie illisible : ${esc(ent.energy_error || "")}. Configure-le dans Paramètres → Tableaux de bord → Énergie.</div>`;
     }
@@ -337,8 +402,11 @@ async function saveConfig() {
     to_emails: val("to_emails").split(/[\n,;]+/).map(s => s.trim()).filter(Boolean),
     auto_send: $("auto_send").checked, send_day: parseInt(val("send_day")) || 1, send_hour: parseInt(val("send_hour")) || 8,
     persons: checked("persons"), lights: checked("lights"), sections: currentSections(), layout: readLayout(),
+    groups: groupsState,
+    recap: { enabled: $("rc_enabled").checked, months: parseInt(val("rc_months")) || 12, when: val("rc_when"),
+             show: Object.fromEntries([...document.querySelectorAll("[data-rc]")].map(c => [c.dataset.rc, c.checked])) },
   };
-  if (ent && ent.energy) payload.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") };
+  if (ent && ent.energy) { payload.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") }; payload.device_groups = collectDeviceGroups("dev_elec", "dev_water"); }
   try { await call("config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) }); status("Configuration enregistrée ✔"); await init(); }
   catch (e) { status("Erreur : " + e.message); }
 }
@@ -353,27 +421,34 @@ async function deleteLogo() { await call("logo", { method: "DELETE" }); cfg.logo
 async function busy(fn) { document.querySelectorAll("button").forEach(b => b.disabled = true);
   try { await fn(); } catch (e) { status("Erreur : " + e.message); } finally { document.querySelectorAll("button").forEach(b => b.disabled = false); loadLogs(); } }
 const period = () => val("period");
-async function showThumbs(per) {
+async function showThumbs(per, kind) {
+  kind = kind || "invoice"; const box = $(kind === "recap" ? "thumbs_recap" : "thumbs");
   try {
-    const { pages } = await call(`report/pages?period=${per}`);
-    $("thumbs").innerHTML = Array.from({ length: pages }, (_, i) => `<a href="${api(`report/preview?period=${per}&page=${i + 1}`)}" target="_blank"><img src="${api(`report/preview?period=${per}&page=${i + 1}`)}&t=${Date.now()}" alt="Page ${i + 1}"></a>`).join("");
-  } catch (e) { $("thumbs").innerHTML = ""; }
+    const { pages } = await call(`report/pages?period=${per}&kind=${kind}`);
+    box.innerHTML = Array.from({ length: pages }, (_, i) => { const u = api(`report/preview?period=${per}&page=${i + 1}&kind=${kind}`); return `<a href="${u}" target="_blank"><img src="${u}&t=${Date.now()}" alt="Page ${i + 1}"></a>`; }).join("");
+  } catch (e) { box.innerHTML = ""; }
 }
 function generate(demo) { return busy(async () => { status("Génération…"); const r = await call(`report/generate?period=${period()}&demo=${demo}`, { method: "POST" });
   status(`PDF prêt : ${r.filename}${demo ? " (données fictives)" : ""}`); await showThumbs(period()); loadHistory(); }); }
-function download(per) { window.open(api(`report/download?period=${per || period()}`), "_blank"); }
-function send(test, per, regen) { return busy(async () => { status(test ? "Envoi du test…" : "Envoi…");
-  await call(`report/send?period=${per || period()}&test_only=${test}&regenerate=${regen !== false}`, { method: "POST" }); status(test ? "Mail de test envoyé ✔" : "Facture envoyée ✔"); loadHistory(); }); }
+function genRecap(demo) { return busy(async () => { await saveConfigQuiet(); status("Génération du bilan…"); const r = await call(`recap/generate?period=${period()}&demo=${demo}`, { method: "POST" });
+  status(`Bilan prêt : ${r.filename}${demo ? " (données fictives)" : ""}`); await showThumbs(period(), "recap"); loadHistory(); }); }
+function download(per, kind) { window.open(api(`${kind === "recap" ? "recap" : "report"}/download?period=${per || period()}`), "_blank"); }
+function send(test, per, regen, only) { return busy(async () => { status(test ? "Envoi du test…" : "Envoi…");
+  const att = !only && $("attach_recap").checked && $("rc_enabled").checked;
+  await call(`report/send?period=${per || period()}&test_only=${test}&regenerate=${regen !== false}&attach_recap=${att}&only=${only || ""}`, { method: "POST" });
+  status(test ? "Mail de test envoyé ✔" : (only === "recap" ? "Bilan envoyé ✔" : (att ? "Facture et bilan envoyés ✔" : "Facture envoyée ✔"))); loadHistory(); }); }
+async function saveConfigQuiet() { const t = $("status").textContent; await saveConfig(); $("status").textContent = t; }
 function backfill() { return busy(async () => { await saveConfig(); const r = await call("backfill", { method: "POST" }); status(`Historique récupéré : ${r.days} jours, ${r.updated} valeurs.`); loadUsage(); }); }
 async function loadUsage() { try { const u = await call("usage"); $("usage_info").textContent = u.days_recorded ? `${u.days_recorded} jour(s) enregistré(s) (${u.first} → ${u.last})` : "Aucune mesure pour l'instant."; } catch (e) {} }
 async function loadLogs() { try { const l = await call("logs"); $("logs").textContent = l.join("\n") || "(vide)"; $("logs").scrollTop = 1e9; } catch (e) {} }
 async function loadHistory() {
   try {
     const l = await call("reports");
-    $("history").innerHTML = l.length ? "<table>" + l.map(r => `<tr><td><b>${esc(r.label)}</b> <small>${esc(r.modified)} · ${r.size_kb} Ko</small></td><td style="text-align:right">
-      <button class="sec mini" onclick="download('${r.period}')">Télécharger</button>
-      <button class="sec mini" onclick="$('period').value='${r.period}';showThumbs('${r.period}')">Aperçu</button>
-      <button class="ok mini" onclick="send(false,'${r.period}',false)">Renvoyer par mail</button></td></tr>`).join("") + "</table>" : "<small>Aucune facture générée.</small>";
+    $("history").innerHTML = l.length ? "<table>" + l.map(r => { const rc = r.kind === "recap";
+      return `<tr><td>${rc ? "📊" : "📄"} <b>${rc ? "Bilan" : "Facture"} ${esc(r.label)}</b> <small>${esc(r.modified)} · ${r.size_kb} Ko</small></td><td style="text-align:right">
+      <button class="sec mini" onclick="download('${r.period}','${r.kind}')">Télécharger</button>
+      <button class="sec mini" onclick="showThumbs('${r.period}','${r.kind}')">Aperçu</button>
+      <button class="ok mini" onclick="send(false,'${r.period}',false,'${rc ? "recap" : ""}')">Renvoyer par mail</button></td></tr>`; }).join("") + "</table>" : "<small>Aucune facture générée.</small>";
   } catch (e) {}
 }
 init();

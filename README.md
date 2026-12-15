@@ -16,10 +16,11 @@ Né d'un script AppDaemon perso, devenu un add-on partageable avec une vraie pag
 |---|---|
 | ⚡ **Énergies** | Électricité, gaz, eau, solaire, batterie : lus directement dans le **tableau de bord Énergie** de HA (statistiques long terme, donc toujours complètes) |
 | 🧩 **Par poste** | Chaque appareil suivi a sa part ; les kWh non suivis apparaissent en hachuré. Renomme ou **regroupe** des appareils (même nom = même ligne) |
-| ☀️🔋 **Solaire & batterie** | Mini colonne à côté de la consommation de chaque jour : ce qu'ils ont produit ou restitué |
-| ✨ **Faits marquants** | Jour le plus gourmand, jour le plus calme, appareil star, pic d'eau… |
-| 📈 **Comparaisons** | Variation vs le mois dernier et vs le même mois l'an dernier, prévision de fin de mois |
-| 📅 **12 mois** | Barres mensuelles par énergie (optionnel) |
+| ☀️🔋 **Solaire & batterie** | Mini colonne à côté de la consommation de chaque jour : ce que le solaire (consommé en direct) et la batterie (surplus stocké puis restitué) ont évité d'acheter au réseau |
+| ✨ **Faits marquants** | Avec le détail du mois : jour le plus gourmand, jour le plus calme, appareil star, pic d'eau… |
+| 📈 **Variations** | Discrètes, dans chaque carte : ▲/▼ et % vs le mois dernier et vs le même mois l'an dernier ; prévision de fin de mois |
+| 🗂️ **Groupes d'équipements** | Regroupe plusieurs appareils sur une seule ligne (« Cuisine », « Buanderie »…) ; le tableau passe en 2 colonnes quand il y a beaucoup d'appareils |
+| 📊 **Bilan 12 à 48 mois** | 2ᵉ PDF d'une page (optionnel) : coût et consommation par année, courbes année contre année ; peut être joint à la facture chaque mois ou une fois par an |
 | 👤 **Présence** | Temps passé à la maison par personne, avec photo HA, anneau et petite phrase d'humeur |
 | 💡 **Lumières** | Temps d'allumage par jour et classement des plus allumées |
 | 🧱 **Mise en page** | Nombre de pages au choix, bloc par bloc, redimensionnement automatique et alerte « page trop chargée » |
@@ -50,6 +51,12 @@ Chaque carte de la configuration a un badge ✓ / ⚠ et un **?** qui explique o
 <p align="center">
   <img src="docs/ui-accueil.png" width="90%" alt="Page de configuration">
 </p>
+
+## 📊 Bilan sur plusieurs années
+
+Un second PDF, d'**une seule page** et entièrement paramétrable : période (12, 24, 36 ou 48 mois), contenu (électricité, gaz, eau, solaire, coût estimé, tableau par année) et moment d'envoi (avec chaque facture, une fois par an avec celle de décembre, ou jamais automatiquement). Avec 24 mois ou plus, chaque année est une courbe : on compare d'un coup d'œil.
+
+<p align="center"><img src="docs/bilan-24-mois.png" width="48%" alt="Bilan sur 24 mois"> <img src="docs/bilan-12-mois.png" width="48%" alt="Bilan sur 12 mois"></p>
 
 ## 🧱 Mise en page
 
@@ -102,7 +109,8 @@ jojo_billing/
   app/
     main.py                  API FastAPI, tâches de fond (mesure, envoi auto)
     ha.py                    client Home Assistant (REST + WebSocket)
-    report.py                collecte, analyses, planificateur de pages, rendu PDF
+    report.py                collecte, analyses, planificateur de pages, rendu de la facture
+    recap.py                 bilan sur 12 à 48 mois (PDF d'une page)
     mailer.py                envoi SMTP, test de connexion, messages d'erreur clairs
     store.py                 configuration et données (JSON)
     index.html               page de configuration
@@ -123,12 +131,17 @@ uvicorn main:app --port 8099
 
 Ouvre `http://localhost:8099`. Le bouton **« Aperçu avec données fictives »** génère un PDF sans Home Assistant (il faut `poppler-utils` pour les vignettes d'aperçu).
 
+## 🏷️ Versions
+
+Chaque version est décrite dans le [CHANGELOG](jojo_billing/CHANGELOG.md). Home Assistant installe toujours la dernière ; les versions précédentes restent consultables dans l'historique Git (onglet « Commits » de GitHub) et, quand elles sont publiées, dans les [Releases](../../releases). Pour publier une release : `.\release.ps1` (crée et envoie le tag de la version courante).
+
 ## 🤝 Contribuer
 
 Les idées, corrections et retours d'installation sont les bienvenus (issues et pull requests). Pistes :
 
 - Chaudière à bois et température extérieure (présentes dans le script d'origine)
 - Part de chacun (répartition entre occupants), budget mensuel avec jauge
+- Bilan : comparaison avec la période précédente, export des données en CSV
 - Capteur HA « total de la dernière facture » et notification à l'envoi
 - Mode noir et blanc pour l'impression, autres langues
 - Tests sur d'autres installations de Home Assistant (le projet a surtout été éprouvé sur une seule)

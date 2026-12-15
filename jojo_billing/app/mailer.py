@@ -4,7 +4,7 @@ import ssl
 from email.message import EmailMessage
 
 
-def send_mail(cfg: dict, pdf_path: str | None = None, test_only: bool = False, period_label: str = "") -> None:
+def send_mail(cfg: dict, pdf_path=None, test_only: bool = False, period_label: str = "", subject: str = "") -> None:
     host = (cfg.get("smtp_host") or "").strip()
     port = int(cfg.get("smtp_port") or 587)
     user = (cfg.get("smtp_user") or "").strip()
@@ -23,12 +23,16 @@ def send_mail(cfg: dict, pdf_path: str | None = None, test_only: bool = False, p
         msg["Subject"] = "Test - Facture PDF (by JojoDomo)"
         msg.set_content("Ceci est un mail de test envoye par l'add-on Facture PDF (by JojoDomo). Tout fonctionne !")
     else:
-        msg["Subject"] = f"{cfg.get('title') or 'Facture maison'} - {period_label}".strip(" -")
-        msg.set_content(f"Bonjour,\n\nVoici la facture {period_label}.\n\nEnvoye automatiquement par Facture PDF (by JojoDomo).")
-        if pdf_path and os.path.exists(pdf_path):
-            with open(pdf_path, "rb") as f:
-                msg.add_attachment(f.read(), maintype="application", subtype="pdf",
-                                   filename=os.path.basename(pdf_path))
+        paths = [pdf_path] if isinstance(pdf_path, str) else list(pdf_path or [])
+        paths = [p for p in paths if p and os.path.exists(p)]
+        has_recap = any(os.path.basename(p).startswith("bilan_") for p in paths)
+        has_inv = any(os.path.basename(p).startswith("facture_") for p in paths)
+        what = "la facture et le bilan" if has_recap and has_inv else ("le bilan" if has_recap else "la facture")
+        msg["Subject"] = subject or f"{cfg.get('title') or 'Facture maison'} - {period_label}".strip(" -")
+        msg.set_content(f"Bonjour,\n\nVoici {what} de {period_label}.\n\nEnvoyé automatiquement par Facture PDF (by JojoDomo).")
+        for p in paths:
+            with open(p, "rb") as f:
+                msg.add_attachment(f.read(), maintype="application", subtype="pdf", filename=os.path.basename(p))
 
     if security == "ssl":
         with smtplib.SMTP_SSL(host, port, timeout=30, context=ssl.create_default_context()) as s:
