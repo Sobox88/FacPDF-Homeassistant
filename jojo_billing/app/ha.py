@@ -31,6 +31,23 @@ class HA:
             r.raise_for_status()
             return r.json()
 
+    async def post_json(self, path: str, body: dict):
+        async with httpx.AsyncClient(timeout=20.0) as c:
+            r = await c.post(f"{self.base}{path}", headers=self._headers(), json=body)
+            r.raise_for_status()
+            try:
+                return r.json()
+            except Exception:
+                return None
+
+    async def notify_services(self) -> list[str]:
+        """Noms des services notify.* disponibles."""
+        out = []
+        for dom in await self.get_json("/services"):
+            if dom.get("domain") == "notify":
+                out = [f"notify.{k}" for k in (dom.get("services") or {}) if k not in ("send_message", "persistent_notification")]
+        return sorted(out)
+
     async def get_state(self, entity_id: str) -> dict | None:
         async with httpx.AsyncClient(timeout=15.0) as c:
             r = await c.get(f"{self.base}/states/{entity_id}", headers=self._headers())
@@ -175,7 +192,7 @@ class HA:
                     s = datetime.fromtimestamp(s / 1000 if s > 1e11 else s, tz)
                 else:
                     s = datetime.fromisoformat(s).astimezone(tz)
-                key = s.strftime("%Y-%m-%d" if period == "day" else "%Y-%m")
+                key = s.strftime({"day": "%Y-%m-%d", "month": "%Y-%m", "hour": "%Y-%m-%d %H"}.get(period, "%Y-%m-%d"))
                 per_day[key] = per_day.get(key, 0.0) + float(ch) * f
             out[sid] = per_day
         for sid, (_, label) in conv.items():

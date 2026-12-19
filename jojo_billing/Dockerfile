@@ -11,6 +11,8 @@ RUN apk add --no-cache python3 py3-pip py3-numpy py3-matplotlib py3-pillow ttf-d
 
 WORKDIR /app
 COPY app/ /app/
+COPY config.yaml /app/addon_config.yaml
+COPY CHANGELOG.md /app/CHANGELOG.md
 COPY run.sh /run.sh
 RUN sed -i 's/\r$//' /run.sh && chmod a+x /run.sh
 

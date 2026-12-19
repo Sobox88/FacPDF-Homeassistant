@@ -3,8 +3,17 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
+import i18n
+import store
+from i18n import tr
+
+
+def _lang(cfg):
+    i18n.set_lang(store.get_lang(cfg))
+
 
 def send_mail(cfg: dict, pdf_path=None, test_only: bool = False, period_label: str = "", subject: str = "") -> None:
+    _lang(cfg)
     host = (cfg.get("smtp_host") or "").strip()
     port = int(cfg.get("smtp_port") or 587)
     user = (cfg.get("smtp_user") or "").strip()
@@ -14,22 +23,22 @@ def send_mail(cfg: dict, pdf_path=None, test_only: bool = False, period_label: s
     security = cfg.get("smtp_security") or "starttls"
 
     if not host or not from_email or not to_emails:
-        raise ValueError("Configuration mail incomplete (serveur, expediteur, destinataires)")
+        raise ValueError(tr("mail.incomplete"))
 
     msg = EmailMessage()
     msg["From"] = from_email
     msg["To"] = ", ".join(to_emails)
     if test_only:
-        msg["Subject"] = "Test - Facture PDF (by JojoDomo)"
-        msg.set_content("Ceci est un mail de test envoye par l'add-on Facture PDF (by JojoDomo). Tout fonctionne !")
+        msg["Subject"] = tr("mail.test_subject")
+        msg.set_content(tr("mail.test_body"))
     else:
         paths = [pdf_path] if isinstance(pdf_path, str) else list(pdf_path or [])
         paths = [p for p in paths if p and os.path.exists(p)]
         has_recap = any(os.path.basename(p).startswith("bilan_") for p in paths)
         has_inv = any(os.path.basename(p).startswith("facture_") for p in paths)
-        what = "la facture et le bilan" if has_recap and has_inv else ("le bilan" if has_recap else "la facture")
-        msg["Subject"] = subject or f"{cfg.get('title') or 'Facture maison'} - {period_label}".strip(" -")
-        msg.set_content(f"Bonjour,\n\nVoici {what} de {period_label}.\n\nEnvoyé automatiquement par Facture PDF (by JojoDomo).")
+        what = tr("mail.what_both") if has_recap and has_inv else (tr("mail.what_recap") if has_recap else tr("mail.what_inv"))
+        msg["Subject"] = subject or f"{cfg.get('title') or tr('default_title')} - {period_label}".strip(" -")
+        msg.set_content(tr("mail.body", what=what, p=period_label))
         for p in paths:
             with open(p, "rb") as f:
                 msg.add_attachment(f.read(), maintype="application", subtype="pdf", filename=os.path.basename(p))
@@ -49,35 +58,37 @@ def send_mail(cfg: dict, pdf_path=None, test_only: bool = False, period_label: s
 
 
 def friendly_error(exc: Exception, cfg: dict) -> str:
-    """Traduit une erreur SMTP/reseau en message comprehensible."""
+    """Traduit une erreur SMTP/reseau en message comprehensible (dans la langue choisie)."""
+    _lang(cfg)
     host = (cfg.get("smtp_host") or "").lower()
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         if "gmail" in host or "google" in host:
-            return "Gmail refuse la connexion : il faut un « mot de passe d'application » (Compte Google → Sécurité → Validation en 2 étapes → Mots de passe d'application), pas ton mot de passe habituel."
+            return tr("mail.auth_gmail")
         if "outlook" in host or "office365" in host or "hotmail" in host:
-            return "Outlook refuse la connexion : vérifie l'identifiant (adresse complète) et active un mot de passe d'application si la validation en 2 étapes est activée."
-        return "Identifiant ou mot de passe refusé par le serveur mail (vérifie l'identifiant, souvent l'adresse complète)."
+            return tr("mail.auth_outlook")
+        return tr("mail.auth")
     if isinstance(exc, ssl.SSLError):
-        return "Erreur de chiffrement : essaie l'autre mode de sécurité (STARTTLS avec le port 587, ou SSL/TLS avec le port 465)."
+        return tr("mail.ssl")
     if isinstance(exc, (smtplib.SMTPConnectError, ConnectionRefusedError, TimeoutError, OSError)):
-        return "Impossible de joindre le serveur mail : vérifie le nom du serveur, le port et la sécurité (587 = STARTTLS, 465 = SSL/TLS)."
+        return tr("mail.conn")
     if isinstance(exc, smtplib.SMTPSenderRefused):
-        return "Le serveur refuse l'adresse d'expéditeur : elle doit correspondre à ton compte mail."
+        return tr("mail.sender")
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
-        return "Le serveur refuse un des destinataires : vérifie les adresses."
+        return tr("mail.rcpt")
     if isinstance(exc, ValueError):
         return str(exc)
-    return f"Erreur mail : {exc}"
+    return tr("mail.other", e=exc)
 
 
 def check_connection(cfg: dict) -> None:
     """Se connecte et s'authentifie sans envoyer de message."""
+    _lang(cfg)
     host = (cfg.get("smtp_host") or "").strip()
     port = int(cfg.get("smtp_port") or 587)
     user = (cfg.get("smtp_user") or "").strip()
     password = cfg.get("smtp_password") or ""
     if not host:
-        raise ValueError("Renseigne d'abord le serveur SMTP.")
+        raise ValueError(tr("mail.no_host"))
     security = cfg.get("smtp_security") or "starttls"
     if security == "ssl":
         with smtplib.SMTP_SSL(host, port, timeout=20, context=ssl.create_default_context()) as s:

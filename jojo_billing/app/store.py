@@ -24,10 +24,17 @@ DEFAULT_CONFIG = {
     "price_gas": 0.0,
     "subscription_gas_year": 0.0,
     "sections": {},  # electricity, gas, water, solar, battery, presence, lights, highlights, compare, year -> bool
-    "layout": {"pages": "auto", "blocks": {}},  # pages: "auto" ou 1..4 ; blocks: {id_bloc: page (0 = auto)}
+    "layout": {"pages": "auto", "blocks": {}, "styles": {}},  # pages: "auto" ou 1..4 ; blocks: {id_bloc: page} ; styles: {id_bloc: style}
+    "language": "auto",     # auto (langue de HA) | fr | en | de
+    "theme": "teal",
+    "tariffs": [],          # periodes tarifaires : [{"from": "2026-01", "price_kwh": .., "subscription_year": .., ...}]
+    "ha_publish": False,    # publier des capteurs HA apres chaque facture
+    "notify_service": "",   # ex. notify.mobile_app_pixel
+    "backup": {"auto": False, "keep": 4},
+    "split": {"enabled": False, "residents": [], "guests": [], "guest_policy": "variable"},   # repartition (beta)
     "groups": [],          # noms de groupes d'equipements (ex. "Cuisine")
     "device_groups": {},   # id appareil -> nom de groupe (remplace le nom de l'appareil)
-    "recap": {"enabled": False, "months": 12, "when": "yearly",   # when : yearly | monthly | manual
+    "recap": {"enabled": False, "months": 12, "when": "yearly", "style": "auto",   # when : yearly | monthly | manual
               "show": {"electricity": True, "gas": True, "water": True, "solar": True, "cost": True, "table": True}},
     "devices": {},  # entity/statistic id -> {"include": bool, "label": str}
     "persons": [],
@@ -83,7 +90,7 @@ def save_json(path, data) -> None:
         os.replace(tmp, path)
 
 
-SECTION_DEFAULTS = {"year": False}  # le reste est actif par defaut
+SECTION_DEFAULTS = {"tips": False, "split": False}  # le reste est actif par defaut
 
 
 def section_on(cfg: dict, name: str) -> bool:
@@ -129,3 +136,36 @@ def merge_usage_max(daily: dict) -> int:
                     n += 1
         save_json(USAGE_PATH, usage)
     return n
+
+
+TARIFF_KEYS = ["price_kwh", "subscription_year", "price_gas", "subscription_gas_year", "price_water_m3", "subscription_water_year"]
+
+
+def tariff_for(cfg: dict, period: str) -> dict:
+    """Tarifs applicables a un mois (YYYY-MM) : dernier changement dont la date de debut <= mois, sinon tarifs de base."""
+    t = {k: float(cfg.get(k) or 0) for k in TARIFF_KEYS}
+    best = ""
+    for row in cfg.get("tariffs") or []:
+        f = str(row.get("from") or "")
+        if f and f <= period and f >= best:
+            best = f
+            for k in TARIFF_KEYS:
+                if row.get(k) not in (None, ""):
+                    t[k] = float(row[k])
+    return t
+
+
+_ha_lang = None
+LANGS = ("fr", "en", "de")
+
+
+def set_ha_language(code: str | None) -> None:
+    global _ha_lang
+    _ha_lang = (code or "")[:2].lower() or None
+
+
+def get_lang(cfg: dict | None = None) -> str:
+    lang = ((cfg or {}).get("language") or "auto").lower()
+    if lang in LANGS:
+        return lang
+    return _ha_lang if _ha_lang in LANGS else "fr"

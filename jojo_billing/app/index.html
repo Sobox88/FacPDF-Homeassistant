@@ -8,9 +8,16 @@
   :root { --bg:#f1f5f9; --card:#fff; --txt:#0f172a; --mut:#64748b; --bd:#cbd5e1; --acc:#0b96b4; --ok:#059669; --inp:#fff; --warn:#d97706; --bad:#dc2626; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --txt:#e2e8f0; --mut:#94a3b8; --bd:#334155; --inp:#0f172a; } }
   * { box-sizing: border-box; }
-  body { margin:0; padding:16px; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
-  .wrap { max-width: 980px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0 0 14px; } h1 small { font-size: 13px; color: var(--mut); font-weight: 400; }
+  body { margin:0; padding:14px; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  h1 { font-size: 21px; margin: 0; flex:1; } h1 small { font-size: 12px; color: var(--mut); font-weight: 400; }
+  .top select { width:auto; padding:5px 8px; }
+  .ver { font-size:11px; background:var(--bd); border-radius:999px; padding:2px 9px; color:var(--txt); }
+  nav.tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:12px; border-bottom:2px solid var(--bd); }
+  nav.tabs button { background:transparent; color:var(--mut); border-radius:8px 8px 0 0; padding:8px 14px; font-weight:600; }
+  nav.tabs button.on { background:var(--card); color:var(--acc); box-shadow:0 2px 0 var(--acc); }
+  .panel { display:none; } .panel.on { display:block; }
   h2 { font-size: 15px; margin: 0 0 10px; color: var(--acc); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   h3 { font-size: 13px; margin: 12px 0 6px; }
   .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; margin-bottom:14px; }
@@ -29,17 +36,16 @@
   .tog { border:1px solid var(--bd); border-radius:8px; padding:8px 10px; } .tog.off { opacity:.45; }
   small, .mut { color:var(--mut); }
   .src { font-size:12px; color:var(--mut); margin:2px 0; } .src b { color:var(--txt); font-weight:600; }
-  table { width:100%; border-collapse:collapse; font-size:13px; } td { padding:3px 4px; border-bottom:1px solid var(--bd); } td input[type=text] { padding:4px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { padding:3px 4px; border-bottom:1px solid var(--bd); text-align:left; } th { color:var(--mut); font-weight:600; font-size:12px; }
+  td input[type=text], td input[type=number], td select { padding:4px; }
   #status { margin-top:10px; padding:8px; border-radius:6px; border:1px solid var(--bd); background:var(--inp); font-size:13px; white-space:pre-wrap; }
-  #logs { font:11px ui-monospace,monospace; max-height:200px; overflow:auto; white-space:pre-wrap; background:var(--inp); border:1px solid var(--bd); border-radius:6px; padding:6px; }
+  pre.box { font:11px ui-monospace,monospace; max-height:240px; overflow:auto; white-space:pre-wrap; background:var(--inp); border:1px solid var(--bd); border-radius:6px; padding:6px; margin:6px 0; }
   #logo_prev { max-height:60px; max-width:200px; display:none; margin-top:8px; background:#fff; border:1px solid var(--bd); padding:4px; }
   .err { color:var(--bad); font-size:13px; }
-  /* aides et badges */
   .q { background:var(--bd); color:var(--txt); border-radius:50%; width:18px; height:18px; padding:0; font-size:11px; font-weight:700; margin-left:4px; vertical-align:middle; }
   .hint { font-size:12px; background:var(--inp); border:1px dashed var(--bd); border-radius:6px; padding:6px 8px; margin:4px 0 6px; color:var(--mut); line-height:1.4; }
   .badge { font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; }
-  .badge.good { background:#d1fae5; color:#065f46; } .badge.warn { background:#fef3c7; color:#92400e; }
-  /* mise en page */
+  .badge.good { background:#d1fae5; color:#065f46; } .badge.warn { background:#fef3c7; color:#92400e; } .badge.beta { background:#ede9fe; color:#5b21b6; }
   .pg { border:1px solid var(--bd); border-radius:8px; padding:8px 10px; margin-top:8px; }
   .bar { height:8px; background:var(--bd); border-radius:4px; overflow:hidden; margin:5px 0; } .bar i { display:block; height:100%; background:var(--ok); }
   .bar i.compact,.bar i.tight { background:var(--warn); } .bar i.very_tight,.bar i.overflow { background:var(--bad); }
@@ -47,161 +53,305 @@
   .msg.compact,.msg.ok { color:var(--ok); } .msg.tight { color:var(--warn); } .msg.very_tight,.msg.overflow { color:var(--bad); }
   .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; margin-top:10px; }
   .thumbs a img { width:100%; border:1px solid var(--bd); border-radius:6px; background:#fff; }
+  .themes { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+  .theme { border:2px solid var(--bd); border-radius:10px; padding:8px; cursor:pointer; background:var(--inp); } .theme.on { border-color:var(--acc); }
+  .theme .sw { display:flex; gap:3px; margin-top:6px; } .theme .sw i { width:22px; height:14px; border-radius:3px; display:block; }
+  .modal { position:fixed; inset:0; background:rgba(15,23,42,.65); display:none; align-items:flex-start; justify-content:center; overflow:auto; padding:20px; z-index:50; }
+  .modal.on { display:flex; } .modal .box { background:var(--card); border-radius:12px; padding:14px; max-width:1000px; width:100%; }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .gal .it { border:2px solid var(--bd); border-radius:10px; padding:8px; background:var(--inp); } .gal .it.on { border-color:var(--acc); }
+  .gal img { width:100%; background:#fff; border:1px solid var(--bd); border-radius:6px; min-height:40px; }
+  details { border:1px solid var(--bd); border-radius:8px; padding:6px 10px; margin:6px 0; background:var(--inp); } details summary { cursor:pointer; font-weight:600; font-size:13px; } details p { margin:6px 0 2px; font-size:13px; color:var(--mut); line-height:1.45; }
+  .new h4 { margin:8px 0 3px; font-size:13px; } .new ul { margin:0 0 4px 18px; padding:0; font-size:13px; color:var(--mut); }
   footer { text-align:center; margin:18px 0 6px; color:var(--mut); font-size:12px; }
   footer img { height:34px; opacity:.7; display:block; margin:0 auto 4px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>📄 Facture PDF <small>by JojoDomo</small></h1>
-
-  <div class="card">
-    <h2>Rapport <span class="badge good" id="b_report" style="display:none"></span></h2>
-    <div class="grid"><div><label>Mois de la facture</label><input type="month" id="period"></div></div>
-    <div class="btns">
-      <button onclick="generate(false)">Générer le PDF</button>
-      <button class="sec" onclick="download()">Télécharger</button>
-      <button class="ok" onclick="send(false)">Envoyer par mail</button>
-      <button class="sec" onclick="send(true)">Mail de test</button>
-      <button class="sec" onclick="generate(true)">Aperçu avec données fictives</button>
-    </div>
-    <label class="chk" id="attach_row" style="display:none;margin-top:8px"><input type="checkbox" id="attach_recap"> Joindre le bilan à l'envoi par mail</label>
-    <div id="status">Prêt. Commence par « Aperçu avec données fictives » pour voir à quoi ressemble la facture.</div>
-    <div class="thumbs" id="thumbs"></div>
+  <div class="top">
+    <h1>📄 Facture PDF <small>by JojoDomo</small></h1>
+    <span class="ver" id="ver"></span>
+    <select id="lang_sel" onchange="changeLang(this.value)" title="Language / Langue / Sprache">
+      <option value="auto">🌐 Auto</option><option value="fr">Français</option><option value="en">English</option><option value="de">Deutsch</option></select>
   </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="invoice" data-i18n="tab.invoice"></button><button data-tab="layout" data-i18n="tab.layout"></button><button data-tab="recap" data-i18n="tab.recap"></button>
+    <button data-tab="tips" data-i18n="tab.tips"></button><button data-tab="data" data-i18n="tab.data"></button><button data-tab="help" data-i18n="tab.help"></button>
+  </nav>
 
-  <div class="card">
-    <h2>Contenu de la facture <span class="badge good" id="b_sections"></span></h2>
-    <small>Coche ce qui doit apparaître. Une énergie absente du tableau de bord Énergie de Home Assistant est grisée : elle n'apparaît jamais.</small>
-    <div class="grid" id="sections" style="margin-top:8px"></div>
-  </div>
+  <!-- ================= FACTURE ================= -->
+  <section class="panel" id="tab_invoice">
+    <div class="card">
+      <h2><span data-i18n="rep.title"></span></h2>
+      <div class="grid"><div><label data-i18n="rep.month"></label><input type="month" id="period"></div></div>
+      <div class="btns">
+        <button onclick="generate(false)" data-i18n="rep.generate"></button>
+        <button class="sec" onclick="download()" data-i18n="rep.download"></button>
+        <button class="ok" onclick="send(false)" data-i18n="rep.send"></button>
+        <button class="sec" onclick="send(true)" data-i18n="rep.test"></button>
+        <button class="sec" onclick="generate(true)" data-i18n="rep.demo"></button>
+      </div>
+      <label class="chk" id="attach_row" style="display:none;margin-top:8px"><input type="checkbox" id="attach_recap"> <span data-i18n="rep.attach"></span></label>
+      <div id="status" data-i18n="rep.ready"></div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
 
-  <div class="card">
-    <h2>Mise en page <span class="badge good" id="b_layout"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Choisis le nombre de pages, ou laisse « Auto » : les blocs sont répartis au mieux et redimensionnés si besoin. Tu peux aussi imposer la page d'un bloc. Les barres montrent le remplissage de chaque page ; au-delà de « resserrée », la lecture devient difficile.</div>
-    <div class="grid">
-      <div><label>Nombre de pages</label>
-        <select id="pages_sel" onchange="layoutChanged()"><option value="auto">Auto (le moins possible)</option><option value="1">1 page</option><option value="2">2 pages</option><option value="3">3 pages</option><option value="4">4 pages</option></select></div>
+    <div class="card">
+      <h2><span data-i18n="sec.title"></span> <span class="badge good" id="b_sections"></span></h2>
+      <small data-i18n="sec.sub"></small>
+      <div class="grid" id="sections" style="margin-top:8px"></div>
     </div>
-    <div id="blocks_list" style="margin-top:8px"></div>
-    <h3>Répartition prévue <small id="plan_src"></small></h3>
-    <div id="plan"><small>Calcul en cours…</small></div>
-  </div>
 
-  <div class="card">
-    <h2>Logement &amp; en-tête <span class="badge" id="b_home"></span></h2>
-    <div class="grid">
-      <div><label>Titre <button class="q" onclick="hint(this)">?</button></label><div class="hint" hidden>Le gros titre en haut de la facture, par exemple « FACTURE JOJO DOMO ».</div><input type="text" id="title" oninput="badges()"></div>
-      <div><label>Adresse</label><input type="text" id="address" oninput="badges()"></div>
-      <div><label>Propriétaires / occupants</label><input type="text" id="owners"></div>
-      <div><label>Fournisseur d'électricité</label><input type="text" id="supplier"></div>
+    <div class="card">
+      <h2><span data-i18n="home.title"></span> <span class="badge" id="b_home"></span></h2>
+      <div class="grid">
+        <div><label><span data-i18n="home.name"></span> <button class="q" onclick="hint(this)">?</button></label><div class="hint" hidden data-i18n="home.name_h"></div><input type="text" id="title" oninput="badges()"></div>
+        <div><label data-i18n="home.address"></label><input type="text" id="address" oninput="badges()"></div>
+        <div><label data-i18n="home.owners"></label><input type="text" id="owners"></div>
+        <div><label data-i18n="home.supplier"></label><input type="text" id="supplier"></div>
+      </div>
+      <div style="margin-top:10px">
+        <label><span data-i18n="home.logo"></span> <button class="q" onclick="hint(this)">?</button></label><div class="hint" hidden data-i18n="home.logo_h"></div>
+        <input type="file" id="logo_file" accept=".png,.jpg,.jpeg">
+        <div class="btns"><button class="sec" onclick="uploadLogo()" data-i18n="home.logo_send"></button><button class="red" onclick="deleteLogo()" data-i18n="home.logo_del"></button></div>
+        <img id="logo_prev" alt="logo">
+      </div>
     </div>
-    <div style="margin-top:10px">
-      <label>Logo <button class="q" onclick="hint(this)">?</button></label><div class="hint" hidden>PNG ou JPG, affiché en haut à gauche. Un fond blanc ou transparent donne le meilleur rendu.</div>
-      <input type="file" id="logo_file" accept=".png,.jpg,.jpeg">
-      <div class="btns"><button class="sec" onclick="uploadLogo()">Envoyer le logo</button><button class="red" onclick="deleteLogo()">Retirer</button></div>
-      <img id="logo_prev" alt="logo">
-    </div>
-  </div>
 
-  <div class="card">
-    <h2>Tarifs <span class="badge" id="b_price"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Tout est dans ta facture d'énergie ou d'eau. Prix en € TTC. L'abonnement est le total sur 12 mois, il est ensuite réparti au prorata des jours de la facture. En cas d'heures pleines / creuses, prends un prix moyen.</div>
-    <div class="grid">
-      <div><label>Électricité – prix du kWh (€)</label><input type="number" step="0.00001" id="price_kwh" oninput="badges()"></div>
-      <div><label>Électricité – abonnement (€ / an)</label><input type="number" step="0.01" id="subscription_year"></div>
-      <div><label>Gaz – prix (€ par m³ ou kWh, comme ton compteur)</label><input type="number" step="0.0001" id="price_gas"></div>
-      <div><label>Gaz – abonnement (€ / an)</label><input type="number" step="0.01" id="subscription_gas_year"></div>
-      <div><label>Eau – prix (€ / m³, eau + assainissement)</label><input type="number" step="0.01" id="price_water_m3"></div>
-      <div><label>Eau – abonnement (€ / an)</label><input type="number" step="0.01" id="subscription_water_year"></div>
+    <div class="card">
+      <h2><span data-i18n="price.title"></span> <span class="badge" id="b_price"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="price.hint"></div>
+      <div class="grid">
+        <div><label data-i18n="price.kwh"></label><input type="number" step="0.00001" id="price_kwh" oninput="badges()"></div>
+        <div><label data-i18n="price.sub_elec"></label><input type="number" step="0.01" id="subscription_year"></div>
+        <div><label data-i18n="price.gas"></label><input type="number" step="0.0001" id="price_gas"></div>
+        <div><label data-i18n="price.sub_gas"></label><input type="number" step="0.01" id="subscription_gas_year"></div>
+        <div><label data-i18n="price.water"></label><input type="number" step="0.01" id="price_water_m3"></div>
+        <div><label data-i18n="price.sub_water"></label><input type="number" step="0.01" id="subscription_water_year"></div>
+      </div>
+      <h3><span data-i18n="tar.title"></span> <button class="q" onclick="hint(this)">?</button></h3>
+      <div class="hint" hidden data-i18n="tar.hint"></div>
+      <div id="tariffs_box" style="overflow-x:auto"></div>
+      <div class="btns"><button class="sec mini" onclick="addTariff()" data-i18n="tar.add"></button></div>
     </div>
-  </div>
 
-  <div class="card">
-    <h2>Énergies <span class="badge" id="b_energy"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Ces données viennent du tableau de bord Énergie de Home Assistant (Paramètres → Tableaux de bord → Énergie). Ajoute-y ton compteur réseau, ton gaz, ton eau, tes appareils… puis reviens ici. Après un ajout, HA peut mettre jusqu'à 2 heures à fournir les premières données.</div>
-    <div id="energy_src"><small>Chargement…</small></div>
-    <h3>🗂 Groupes d'équipements <button class="q" onclick="hint(this)">?</button></h3>
-    <div class="hint" hidden>Regroupe plusieurs appareils sur une seule ligne de la facture (ex. « Cuisine » = four + plaque + lave-vaisselle). Crée un groupe ici, puis choisis-le dans la colonne « Groupe » de chaque appareil.</div>
-    <div id="groups_box"></div>
-    <div class="grid" style="margin-top:10px">
-      <div><h3>⚡ Appareils électriques</h3><div id="dev_elec_box"></div></div>
-      <div><h3>💧 Appareils d'eau</h3><div id="dev_water_box"></div></div>
+    <div class="card">
+      <h2><span data-i18n="en.title"></span> <span class="badge" id="b_energy"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="en.hint"></div>
+      <div id="energy_src"><small data-i18n="loading"></small></div>
+      <h3><span data-i18n="grp.title"></span> <button class="q" onclick="hint(this)">?</button></h3>
+      <div class="hint" hidden data-i18n="grp.hint"></div>
+      <div id="groups_box"></div>
+      <div class="grid" style="margin-top:10px">
+        <div><h3>⚡ <span data-i18n="en.dev_elec"></span></h3><div id="dev_elec_box"></div></div>
+        <div><h3>💧 <span data-i18n="en.dev_water"></span></h3><div id="dev_water_box"></div></div>
+      </div>
+      <small data-i18n-html="en.rename_h"></small>
     </div>
-    <small>Renomme un appareil pour l'afficher autrement. Plusieurs appareils avec <b>exactement le même nom</b> sont regroupés sur une seule ligne.</small>
-  </div>
 
-  <div class="card">
-    <h2>Bilan sur plusieurs années (2ᵉ PDF) <span class="badge" id="b_recap"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Un PDF d'une page qui résume ta consommation et ton coût sur 12, 24, 36 ou 48 mois, avec des courbes par année pour comparer d'une année sur l'autre. Il s'appuie sur les statistiques long terme de HA : tout l'historique conservé par HA est utilisable. Active-le pour pouvoir le joindre à la facture.</div>
-    <label class="chk"><input type="checkbox" id="rc_enabled" onchange="badges()"> Activer le bilan</label>
-    <div class="grid" style="margin-top:8px">
-      <div><label>Période couverte</label><select id="rc_months" onchange="badges()"><option value="12">12 mois</option><option value="24">24 mois (2 ans)</option><option value="36">36 mois (3 ans)</option><option value="48">48 mois (4 ans)</option></select></div>
-      <div><label>Envoi automatique</label><select id="rc_when"><option value="yearly">Une fois par an (avec la facture de décembre)</option><option value="monthly">Avec chaque facture mensuelle</option><option value="manual">Jamais automatiquement</option></select></div>
+    <div class="card">
+      <h2><span data-i18n="pl.title"></span> <span class="badge" id="b_pres"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="pl.hint"></div>
+      <div class="grid">
+        <div><h3>👤 <span data-i18n="pl.persons"></span></h3><div id="persons_box"></div></div>
+        <div><h3>💡 <span data-i18n="pl.lights"></span></h3><div id="lights_box"></div></div>
+      </div>
+      <div class="btns"><button class="sec" onclick="backfill()" data-i18n="pl.backfill"></button><small id="usage_info"></small></div>
     </div>
-    <h3>Contenu du bilan</h3>
-    <div class="grid" id="rc_show"></div>
-    <div class="btns">
-      <button onclick="genRecap(false)">Générer le bilan</button>
-      <button class="sec" onclick="genRecap(true)">Aperçu fictif</button>
-      <button class="sec" onclick="download(null,'recap')">Télécharger</button>
-      <button class="ok" onclick="send(false,null,true,'recap')">Envoyer le bilan par mail</button>
-    </div>
-    <div class="thumbs" id="thumbs_recap"></div>
-  </div>
 
-  <div class="card">
-    <h2>Présence &amp; lumières <span class="badge" id="b_pres"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Personnes : les entités « person » de HA (avec leur photo). Une personne est « présente » quand HA la voit à la maison (téléphone connecté au Wi-Fi, application HA…). Lumières : le temps pendant lequel chaque lumière est allumée. L'add-on mesure toutes les minutes ; l'historique de HA est vite purgé, d'où le bouton de récupération.</div>
-    <div class="grid">
-      <div><h3>👤 Personnes</h3><div id="persons_box"></div></div>
-      <div><h3>💡 Lumières</h3><div id="lights_box"></div></div>
+    <div class="card">
+      <h2><span data-i18n="mail.title"></span> <span class="badge" id="b_mail"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="mail.hint"></div>
+      <div class="grid">
+        <div><label data-i18n="mail.provider"></label><select id="preset" onchange="applyPreset()"><option value="" data-i18n="mail.manual"></option>
+          <option value="gmail">Gmail</option><option value="ovh">OVH</option><option value="outlook">Outlook / Hotmail</option><option value="free">Free</option><option value="orange">Orange</option><option value="icloud">iCloud</option></select></div>
+        <div><label data-i18n="mail.host"></label><input type="text" id="smtp_host" oninput="badges()"></div>
+        <div><label data-i18n="mail.port"></label><input type="number" id="smtp_port"></div>
+        <div><label data-i18n="mail.security"></label><select id="smtp_security"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none" data-i18n="mail.none"></option></select></div>
+        <div><label data-i18n="mail.user"></label><input type="text" id="smtp_user"></div>
+        <div><label><span data-i18n="mail.pwd"></span> <small id="pwd_hint"></small></label><input type="password" id="smtp_password" autocomplete="new-password"></div>
+        <div><label data-i18n="mail.from"></label><input type="text" id="from_email" oninput="badges()"></div>
+      </div>
+      <div class="btns"><button class="sec" onclick="mailCheck()" data-i18n="mail.check"></button><small id="mail_res"></small></div>
+      <div style="margin-top:10px"><label data-i18n="mail.to"></label><textarea id="to_emails" rows="3" oninput="badges()"></textarea></div>
+      <div class="grid" style="margin-top:10px">
+        <div><label class="chk"><input type="checkbox" id="auto_send"> <span data-i18n="mail.auto"></span></label></div>
+        <div><label data-i18n="mail.day"></label><input type="number" min="1" max="28" id="send_day"></div>
+        <div><label data-i18n="mail.hour"></label><input type="number" min="0" max="23" id="send_hour"></div>
+      </div>
     </div>
-    <div class="btns"><button class="sec" onclick="backfill()">Récupérer l'historique HA du mois</button><small id="usage_info"></small></div>
-  </div>
 
-  <div class="card">
-    <h2>E-mail <span class="badge" id="b_mail"></span><button class="q" onclick="hint(this)">?</button></h2>
-    <div class="hint" hidden>Choisis ton fournisseur pour pré-remplir serveur, port et sécurité, puis renseigne ton identifiant (souvent ton adresse complète) et ton mot de passe. Gmail et Outlook demandent un « mot de passe d'application ». Le bouton « Tester la connexion » vérifie tout sans envoyer de mail.</div>
-    <div class="grid">
-      <div><label>Fournisseur</label><select id="preset" onchange="applyPreset()"><option value="">Autre / manuel</option>
-        <option value="gmail">Gmail</option><option value="ovh">OVH</option><option value="outlook">Outlook / Hotmail</option><option value="free">Free</option><option value="orange">Orange</option><option value="icloud">iCloud</option></select></div>
-      <div><label>Serveur SMTP</label><input type="text" id="smtp_host" oninput="badges()"></div>
-      <div><label>Port</label><input type="number" id="smtp_port"></div>
-      <div><label>Sécurité</label><select id="smtp_security"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Aucune</option></select></div>
-      <div><label>Identifiant</label><input type="text" id="smtp_user"></div>
-      <div><label>Mot de passe <small id="pwd_hint"></small></label><input type="password" id="smtp_password" autocomplete="new-password"></div>
-      <div><label>Expéditeur (From)</label><input type="text" id="from_email" oninput="badges()"></div>
+    <div class="card">
+      <h2><span data-i18n="ha.title"></span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="ha.hint"></div>
+      <label class="chk"><input type="checkbox" id="ha_publish"> <span data-i18n="ha.publish"></span></label>
+      <div class="grid" style="margin-top:8px">
+        <div><label data-i18n="ha.notify"></label><select id="notify_sel"><option value="" data-i18n="ha.none"></option></select></div>
+      </div>
     </div>
-    <div class="btns"><button class="sec" onclick="mailCheck()">Tester la connexion</button><small id="mail_res"></small></div>
-    <div style="margin-top:10px"><label>Destinataires (un par ligne)</label><textarea id="to_emails" rows="3" oninput="badges()"></textarea></div>
-    <div class="grid" style="margin-top:10px">
-      <div><label class="chk"><input type="checkbox" id="auto_send"> Envoyer automatiquement la facture du mois précédent</label></div>
-      <div><label>Jour du mois</label><input type="number" min="1" max="28" id="send_day"></div>
-      <div><label>À partir de (heure)</label><input type="number" min="0" max="23" id="send_hour"></div>
+  </section>
+
+  <!-- ================= MISE EN PAGE ================= -->
+  <section class="panel" id="tab_layout">
+    <div class="card">
+      <h2><span data-i18n="lay.title"></span> <span class="badge good" id="b_layout"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="lay.hint"></div>
+      <div class="grid">
+        <div><label data-i18n="lay.pages"></label>
+          <select id="pages_sel" onchange="layoutChanged()"><option value="auto" data-i18n="lay.auto"></option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+      </div>
+      <div id="blocks_list" style="margin-top:8px"></div>
+      <h3><span data-i18n="lay.plan"></span> <small id="plan_src"></small></h3>
+      <div id="plan"><small data-i18n="loading"></small></div>
     </div>
-  </div>
+    <div class="card">
+      <h2><span data-i18n="theme.title"></span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="theme.hint"></div>
+      <div class="themes" id="themes"></div>
+    </div>
+  </section>
 
-  <div class="btns" style="margin-bottom:14px"><button onclick="saveConfig()">💾 Enregistrer la configuration</button><button class="sec" onclick="init()">Recharger</button></div>
+  <!-- ================= BILAN ================= -->
+  <section class="panel" id="tab_recap">
+    <div class="card">
+      <h2><span data-i18n="rc.title"></span> <span class="badge" id="b_recap"></span><button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="rc.hint"></div>
+      <label class="chk"><input type="checkbox" id="rc_enabled" onchange="badges()"> <span data-i18n="rc.enable"></span></label>
+      <div class="grid" style="margin-top:8px">
+        <div><label data-i18n="rc.months"></label><select id="rc_months" onchange="badges()"><option value="12">12</option><option value="24">24</option><option value="36">36</option><option value="48">48</option></select></div>
+        <div><label data-i18n="rc.when"></label><select id="rc_when"><option value="yearly" data-i18n="rc.w_yearly"></option><option value="monthly" data-i18n="rc.w_monthly"></option><option value="manual" data-i18n="rc.w_manual"></option></select></div>
+        <div><label data-i18n="rc.style"></label><select id="rc_style"><option value="auto" data-i18n="rc.s_auto"></option><option value="bars" data-i18n="rc.s_bars"></option><option value="lines" data-i18n="rc.s_lines"></option><option value="area" data-i18n="rc.s_area"></option></select></div>
+      </div>
+      <h3 data-i18n="rc.content"></h3>
+      <div class="grid" id="rc_show"></div>
+      <div class="btns">
+        <button onclick="genRecap(false)" data-i18n="rc.generate"></button>
+        <button class="sec" onclick="genRecap(true)" data-i18n="rc.demo"></button>
+        <button class="sec" onclick="download(null,'recap')" data-i18n="rep.download"></button>
+        <button class="ok" onclick="send(false,null,true,'recap')" data-i18n="rc.send"></button>
+      </div>
+      <div class="thumbs" id="thumbs_recap"></div>
+    </div>
+  </section>
 
-  <div class="card"><h2>Historique des factures</h2><div id="history"><small>Aucune facture générée.</small></div></div>
-  <div class="card"><h2>Journal</h2><div id="logs"></div><div class="btns"><button class="sec" onclick="loadLogs()">Rafraîchir</button></div></div>
+  <!-- ================= CONSEILS ================= -->
+  <section class="panel" id="tab_tips">
+    <div class="card">
+      <h2><span data-i18n="tp.title"></span></h2>
+      <p class="mut" style="font-size:13px" data-i18n="tp.intro"></p>
+      <label class="chk"><input type="checkbox" id="tips_on" onchange="syncSec('tips',this.checked)"> <span data-i18n="tp.enable"></span></label>
+      <div class="hint" data-i18n="tp.how"></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="sp.title"></span> <span class="badge beta">BETA</span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="sp.hint"></div>
+      <p class="mut" style="font-size:13px" data-i18n="sp.intro"></p>
+      <label class="chk"><input type="checkbox" id="split_on" onchange="syncSec('split',this.checked)"> <span data-i18n="sp.enable"></span></label>
+      <div class="grid" style="margin-top:8px">
+        <div><label data-i18n="sp.policy"></label><select id="split_policy"><option value="variable" data-i18n="sp.p_var"></option><option value="none" data-i18n="sp.p_none"></option></select></div>
+      </div>
+      <h3 data-i18n="sp.roles"></h3>
+      <div id="split_roles"></div>
+    </div>
+  </section>
+
+  <!-- ================= DONNEES ================= -->
+  <section class="panel" id="tab_data">
+    <div class="card">
+      <h2><span data-i18n="dt.hist_title"></span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="dt.hist_hint"></div>
+      <div class="btns" style="margin-top:0"><button class="sec" onclick="loadHistoryData()" data-i18n="dt.analyze"></button><small id="dt_summary"></small></div>
+      <div id="dt_hist" style="overflow-x:auto;margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="bk.title"></span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="bk.hint"></div>
+      <div class="btns" style="margin-top:0">
+        <label class="chk"><input type="checkbox" id="bk_pdf"> <span data-i18n="bk.with_pdf"></span></label>
+        <button class="sec" onclick="window.open(api('backup/export?include_pdf='+$('bk_pdf').checked))" data-i18n="bk.export"></button>
+        <button class="sec" onclick="backupRun()" data-i18n="bk.save"></button>
+      </div>
+      <div class="btns"><input type="file" id="bk_file" accept=".zip" style="width:auto"><button class="red" onclick="backupRestore()" data-i18n="bk.restore"></button></div>
+      <div class="grid" style="margin-top:10px">
+        <div><label class="chk"><input type="checkbox" id="bk_auto"> <span data-i18n="bk.auto"></span></label></div>
+        <div><label data-i18n="bk.keep"></label><input type="number" min="1" max="30" id="bk_keep"></div>
+      </div>
+      <h3 data-i18n="bk.saved"></h3>
+      <div id="bk_list"><small data-i18n="bk.none"></small></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="csv.title"></span></h2>
+      <div class="btns" style="margin-top:0"><small data-i18n="csv.hint"></small><button class="sec" onclick="window.open(api('export/csv?period='+period()))" data-i18n="csv.export"></button></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="cl.title"></span> <button class="q" onclick="hint(this)">?</button></h2>
+      <div class="hint" hidden data-i18n="cl.hint"></div>
+      <div class="grid">
+        <div><label data-i18n="cl.usage"></label><input type="number" id="cl_usage" min="0" placeholder="90"></div>
+        <div><label data-i18n="cl.pdf"></label><input type="number" id="cl_pdf" min="0" placeholder="365"></div>
+      </div>
+      <div class="btns"><button class="red" onclick="cleanup()" data-i18n="cl.run"></button><small id="cl_res"></small></div>
+    </div>
+  </section>
+
+  <!-- ================= AIDE ================= -->
+  <section class="panel" id="tab_help">
+    <div class="card">
+      <h2 data-i18n="ab.title"></h2>
+      <table>
+        <tr><th data-i18n="ab.version"></th><td id="ab_ver"></td></tr>
+        <tr><th data-i18n="ab.creator"></th><td id="ab_creator"></td></tr>
+        <tr><th>GitHub</th><td><a id="ab_repo" target="_blank" rel="noopener"></a></td></tr>
+      </table>
+      <div class="btns"><button class="sec" onclick="checkUpdate()" data-i18n="ab.check"></button><small id="ab_check"></small>
+        <a id="ab_issues" target="_blank" rel="noopener"><button class="sec" data-i18n="ab.report"></button></a></div>
+    </div>
+    <div class="card new"><h2 data-i18n="ab.news"></h2><div id="ab_news"></div></div>
+    <div class="card"><h2 data-i18n="faq.title"></h2><div id="faq"></div></div>
+    <div class="card">
+      <h2 data-i18n="lg.title"></h2>
+      <div class="btns" style="margin-top:0">
+        <select id="lg_level" onchange="loadLogs()" style="width:auto"><option value="all" data-i18n="lg.all"></option><option value="warning" data-i18n="lg.warn"></option><option value="error" data-i18n="lg.error"></option></select>
+        <button class="sec mini" onclick="loadLogs()" data-i18n="lg.refresh"></button>
+        <button class="sec mini" onclick="window.open(api('logs/download'))" data-i18n="lg.download"></button>
+        <button class="ok mini" onclick="copyDiag()" data-i18n="lg.diag"></button><small id="diag_res"></small>
+      </div>
+      <pre class="box" id="logs"></pre>
+    </div>
+  </section>
+
+  <div class="btns" style="margin:10px 0 14px"><button onclick="saveConfig()" data-i18n="save"></button><button class="sec" onclick="init()" data-i18n="reload"></button></div>
+  <div class="card"><h2 data-i18n="hist.title"></h2><div id="history"><small data-i18n="hist.none"></small></div></div>
 
   <footer><img src="api/brand" alt="JojoDomo">Facture PDF – by JojoDomo</footer>
 </div>
 
+<div class="modal" id="gal_modal" onclick="if(event.target===this)closeGallery()"><div class="box">
+  <div class="btns" style="margin:0 0 8px"><h2 style="flex:1;margin:0" id="gal_title"></h2><button class="sec" onclick="closeGallery()" data-i18n="close"></button></div>
+  <div class="gal" id="gal"></div>
+</div></div>
+
 <script>
 const $ = id => document.getElementById(id);
-const api = p => "api/" + p;           // chemins relatifs : indispensable derrière l'ingress
-let cfg = {}, ent = null, layoutState = { pages: "auto", blocks: {} }, planTimer = null;
-const SECS = [
-  ["electricity","⚡ Électricité","consommation, par appareil"], ["gas","🔥 Gaz","consommation"], ["water","💧 Eau","compteur général et appareils"],
-  ["solar","☀️ Solaire","production, mini colonne par jour"], ["battery","🔋 Batterie","énergie restituée"],
-  ["presence","👤 Présence","temps passé à la maison"], ["lights","💡 Lumières","temps d'allumage"],
-  ["highlights","✨ Faits marquants","jour le plus gourmand, appareil star… (avec le détail du mois)"], ["compare","📈 Variations","▲▼ vs mois dernier et an dernier, dans les cartes"]];
-const DEF_OFF = {};
-const PRESETS = { gmail:["smtp.gmail.com",587,"starttls"], ovh:["ssl0.ovh.net",587,"starttls"], outlook:["smtp-mail.outlook.com",587,"starttls"],
-                  free:["smtp.free.fr",587,"starttls"], orange:["smtp.orange.fr",465,"ssl"], icloud:["smtp.mail.me.com",587,"starttls"] };
+const api = p => "api/" + p;           // chemins relatifs : indispensable derriere l'ingress
+let T = {}, LANG = "fr", cfg = {}, ent = null, layoutState = { pages: "auto", blocks: {}, styles: {} }, planTimer = null;
+let groupsState = [], tariffsState = [], themeSel = "teal", themesList = [], stylesDef = {}, lastPlanBlocks = [];
+
+/* ---------------- i18n ---------------- */
+const t = (k, v) => { let s = (k in T) ? T[k] : k; if (v) for (const [a, b] of Object.entries(v)) s = s.split("{" + a + "}").join(b); return s; };
+function applyI18n() {
+  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll("[data-i18n-html]").forEach(e => e.innerHTML = t(e.dataset.i18nHtml));
+}
+async function loadI18n(lang) {
+  const r = await call("i18n" + (lang ? `?lang=${lang}` : ""));
+  T = r.ui; LANG = r.lang; document.documentElement.lang = LANG; $("lang_sel").value = r.choice || "auto"; applyI18n();
+}
+async function changeLang(v) {
+  await call("config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ language: v }) });
+  await loadI18n(); await init();
+}
 
 function status(m) { $("status").textContent = typeof m === "string" ? m : JSON.stringify(m, null, 2); }
 async function call(path, opts) {
@@ -213,35 +363,45 @@ async function call(path, opts) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const val = id => $(id).value;
 function hint(btn) { let n = btn.closest("h2,h3,label"); n = n.nextElementSibling; while (n && !n.classList.contains("hint")) n = n.nextElementSibling; if (n) n.hidden = !n.hidden; }
+const jpost = (path, body) => call(path, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {}) });
 
-/* ---- listes avec filtre + tout cocher ---- */
+/* ---------------- onglets ---------------- */
+function showTab(name) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "tab_" + name));
+  history.replaceState(null, "", "#" + name);
+  if (name === "help") { loadAbout(); loadLogs(); }
+  if (name === "data") { loadBackups(); }
+  if (name === "layout") refreshPlan();
+}
+document.getElementById("tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+
+/* ---------------- listes avec filtre + tout cocher ---------------- */
 function listBox(boxId, listId, items, selected, withLabels) {
   const sel = new Set(selected || []);
   const rows = items.map(i => {
     const c = (cfg.devices || {})[i.id] || {};
     if (withLabels) {
       const g = (cfg.device_groups || {})[i.id] || "";
-      const opts = `<option value="">— aucun —</option>` + groupsState.map(n => `<option value="${esc(n)}" ${n === g ? "selected" : ""}>${esc(n)}</option>`).join("");
+      const opts = `<option value="">${esc(t("grp.none"))}</option>` + groupsState.map(n => `<option value="${esc(n)}" ${n === g ? "selected" : ""}>${esc(n)}</option>`).join("");
       return `<tr data-id="${esc(i.id)}" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><td style="width:24px"><input type="checkbox" ${c.include === false ? "" : "checked"}></td>
         <td><input type="text" value="${esc(c.label || i.name)}" ${g ? "disabled" : ""}><small>${esc(i.id)}</small></td>
         <td style="width:130px"><select class="grp" onchange="grpPick(this)">${opts}</select></td></tr>`;
     }
-    return `<label class="chk" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><input type="checkbox" value="${esc(i.id)}" ${sel.has(i.id) ? "checked" : ""} onchange="badges()"> ${esc(i.name)} <small>${esc(i.id)}</small></label>`;
+    return `<label class="chk" data-q="${esc((i.name + " " + i.id).toLowerCase())}"><input type="checkbox" value="${esc(i.id)}" ${sel.has(i.id) ? "checked" : ""} onchange="badges();renderSplitRoles()"> ${esc(i.name)} <small>${esc(i.id)}</small></label>`;
   }).join("");
   $(boxId).innerHTML = items.length
-    ? `<div class="tools"><input type="text" placeholder="Filtrer…" oninput="filt('${listId}',this.value)">
-         <button class="sec mini" onclick="setAll('${listId}',true)">Tout cocher</button><button class="sec mini" onclick="setAll('${listId}',false)">Tout décocher</button></div>
+    ? `<div class="tools"><input type="text" placeholder="${esc(t("filter"))}" oninput="filt('${listId}',this.value)">
+         <button class="sec mini" onclick="setAll('${listId}',true)">${esc(t("all_on"))}</button><button class="sec mini" onclick="setAll('${listId}',false)">${esc(t("all_off"))}</button></div>
        <div class="list" id="${listId}">${withLabels ? "<table>" + rows + "</table>" : rows}</div>`
-    : "<small>Rien de disponible.</small>";
+    : `<small>${esc(t("nothing"))}</small>`;
 }
 function filt(id, q) { q = q.toLowerCase(); document.querySelectorAll(`#${id} [data-q]`).forEach(e => e.style.display = e.dataset.q.includes(q) ? "" : "none"); }
-function setAll(id, v) { document.querySelectorAll(`#${id} [data-q]`).forEach(e => { if (e.style.display !== "none") e.querySelector("input[type=checkbox]").checked = v; }); badges(); }
+function setAll(id, v) { document.querySelectorAll(`#${id} [data-q]`).forEach(e => { if (e.style.display !== "none") e.querySelector("input[type=checkbox]").checked = v; }); badges(); renderSplitRoles(); }
 const checked = id => [...document.querySelectorAll(`#${id} input[type=checkbox]:checked`)].map(i => i.value);
 function collectDevices(...ids) {
   const out = {};
-  ids.forEach(id => document.querySelectorAll(`#${id} tr`).forEach(tr => {
-    out[tr.dataset.id] = { include: tr.querySelector("input[type=checkbox]").checked, label: tr.querySelector("input[type=text]").value.trim() };
-  }));
+  ids.forEach(id => document.querySelectorAll(`#${id} tr`).forEach(tr => { out[tr.dataset.id] = { include: tr.querySelector("input[type=checkbox]").checked, label: tr.querySelector("input[type=text]").value.trim() }; }));
   return out;
 }
 function collectDeviceGroups(...ids) {
@@ -250,208 +410,265 @@ function collectDeviceGroups(...ids) {
   return out;
 }
 
-/* ---- groupes d'equipements ---- */
-let groupsState = [];
+/* ---------------- groupes d'equipements ---------------- */
 function grpPick(sel) { sel.closest("tr").querySelector("input[type=text]").disabled = !!sel.value; }
-function captureDevices() {
-  if (!(ent && ent.energy)) return;
-  cfg.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") };
-  cfg.device_groups = collectDeviceGroups("dev_elec", "dev_water");
-}
-function renderDeviceLists() {
-  const e = ent && ent.energy; if (!e) return;
-  listBox("dev_elec_box", "dev_elec", e.devices, null, true);
-  listBox("dev_water_box", "dev_water", e.water_devices, null, true);
-}
+function captureDevices() { if (!(ent && ent.energy)) return; cfg.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") }; cfg.device_groups = collectDeviceGroups("dev_elec", "dev_water"); }
+function renderDeviceLists() { const e = ent && ent.energy; if (!e) return; listBox("dev_elec_box", "dev_elec", e.devices, null, true); listBox("dev_water_box", "dev_water", e.water_devices, null, true); }
 function renderGroups() {
   $("groups_box").innerHTML = groupsState.map((g, i) => `<span class="chip" style="padding:2px 4px"><input type="text" value="${esc(g)}" style="width:130px;padding:2px 6px" onchange="renameGroup(${i},this.value)">
-      <button class="red mini" onclick="delGroup(${i})" title="Supprimer ce groupe">×</button></span>`).join("")
-    + `<span style="display:inline-flex;gap:6px;margin-left:6px"><input type="text" id="new_group" placeholder="Nouveau groupe…" style="width:150px;padding:4px 6px"><button class="sec mini" onclick="addGroup()">Ajouter</button></span>`;
+      <button class="red mini" onclick="delGroup(${i})">×</button></span>`).join("")
+    + `<span style="display:inline-flex;gap:6px;margin-left:6px"><input type="text" id="new_group" placeholder="${esc(t("grp.new"))}" style="width:150px;padding:4px 6px"><button class="sec mini" onclick="addGroup()">${esc(t("grp.add"))}</button></span>`;
 }
 function addGroup() { const n = val("new_group").trim(); if (!n || groupsState.includes(n)) return; captureDevices(); groupsState.push(n); renderGroups(); renderDeviceLists(); }
-function delGroup(i) { captureDevices(); const n = groupsState[i]; groupsState.splice(i, 1);
-  Object.keys(cfg.device_groups || {}).forEach(k => { if (cfg.device_groups[k] === n) delete cfg.device_groups[k]; }); renderGroups(); renderDeviceLists(); }
+function delGroup(i) { captureDevices(); const n = groupsState[i]; groupsState.splice(i, 1); Object.keys(cfg.device_groups || {}).forEach(k => { if (cfg.device_groups[k] === n) delete cfg.device_groups[k]; }); renderGroups(); renderDeviceLists(); }
 function renameGroup(i, v) { v = v.trim(); if (!v || groupsState.includes(v)) { renderGroups(); return; } captureDevices(); const old = groupsState[i]; groupsState[i] = v;
   Object.keys(cfg.device_groups || {}).forEach(k => { if (cfg.device_groups[k] === old) cfg.device_groups[k] = v; }); renderGroups(); renderDeviceLists(); }
 
-/* ---- sections ---- */
-function availability() {
-  const e = ent && ent.energy; if (!e) return {};
-  return { electricity: !!(e.grid.length || e.devices.length), gas: !!e.gas.length, water: !!(e.water.length || e.water_devices.length),
-           solar: !!e.solar.length, battery: !!e.battery.length };
+/* ---------------- tarifs par periode ---------------- */
+const TK = ["price_kwh", "subscription_year", "price_gas", "subscription_gas_year", "price_water_m3", "subscription_water_year"];
+function renderTariffs() {
+  $("tariffs_box").innerHTML = tariffsState.length ? `<table><tr><th>${esc(t("tar.from"))}</th><th>kWh</th><th>${esc(t("tar.sub_e"))}</th><th>${esc(t("tar.gas"))}</th><th>${esc(t("tar.sub_g"))}</th><th>${esc(t("tar.water"))}</th><th>${esc(t("tar.sub_w"))}</th><th></th></tr>`
+    + tariffsState.map((r, i) => `<tr><td><input type="month" value="${esc(r.from || "")}" onchange="tariffsState[${i}].from=this.value"></td>` + TK.map(k => `<td><input type="number" step="any" style="width:84px" value="${r[k] ?? ""}" onchange="tariffsState[${i}]['${k}']=this.value===''?null:parseFloat(this.value)"></td>`).join("") + `<td><button class="red mini" onclick="tariffsState.splice(${i},1);renderTariffs()">×</button></td></tr>`).join("") + "</table>" : `<small>${esc(t("tar.none"))}</small>`;
 }
-function currentSections() {
-  const s = { ...(cfg.sections || {}) };
-  document.querySelectorAll("[data-sec]").forEach(c => { if (!c.disabled) s[c.dataset.sec] = c.checked; });
-  return s;
-}
+function addTariff() { tariffsState.push({ from: period() }); renderTariffs(); }
+
+/* ---------------- sections ---------------- */
+const SECS = [["electricity","⚡"],["gas","🔥"],["water","💧"],["solar","☀️"],["battery","🔋"],["presence","👤"],["lights","💡"],["highlights","✨"],["compare","📈"],["tips","💬"],["split","⚖️"]];
+const DEF_OFF = { tips: true, split: true };
+function availability() { const e = ent && ent.energy; if (!e) return {}; return { electricity: !!(e.grid.length || e.devices.length), gas: !!e.gas.length, water: !!(e.water.length || e.water_devices.length), solar: !!e.solar.length, battery: !!e.battery.length }; }
+function currentSections() { const s = { ...(cfg.sections || {}) }; document.querySelectorAll("[data-sec]").forEach(c => { if (!c.disabled) s[c.dataset.sec] = c.checked; }); return s; }
 function renderSections() {
   const av = availability(), on = cfg.sections || {};
-  $("sections").innerHTML = SECS.map(([k, lab, sub]) => {
+  $("sections").innerHTML = SECS.map(([k, ic]) => {
     const ok = !ent || !ent.energy || !(k in av) ? true : av[k];
     const isOn = on[k] === undefined ? !DEF_OFF[k] : on[k];
-    return `<div class="tog ${ok ? "" : "off"}"><label class="chk"><input type="checkbox" data-sec="${k}" ${isOn ? "checked" : ""} ${ok ? "" : "disabled"} onchange="layoutChanged()"> ${lab}</label>
-      <small>${ok ? sub : "absent du tableau de bord Énergie"}</small></div>`;
+    return `<div class="tog ${ok ? "" : "off"}"><label class="chk"><input type="checkbox" data-sec="${k}" ${isOn ? "checked" : ""} ${ok ? "" : "disabled"} onchange="secChanged('${k}',this.checked)"> ${ic} ${esc(t("s." + k))}</label>
+      <small>${ok ? esc(t("s." + k + "_d")) : esc(t("sec.absent"))}</small></div>`;
   }).join("");
+  $("tips_on").checked = !!(currentSections().tips); $("split_on").checked = !!(currentSections().split);
 }
-function srcLine(label, arr) { return arr && arr.length ? `<div class="src">${label} : <b>${arr.map(x => esc(x.name)).join(", ")}</b></div>` : ""; }
+function secChanged(k, v) { if (k === "tips") $("tips_on").checked = v; if (k === "split") $("split_on").checked = v; layoutChanged(); }
+function syncSec(k, v) { const c = document.querySelector(`[data-sec=${k}]`); if (c) c.checked = v; layoutChanged(); }
+function srcLine(label, arr) { return arr && arr.length ? `<div class="src">${esc(label)} : <b>${arr.map(x => esc(x.name)).join(", ")}</b></div>` : ""; }
 
-/* ---- mise en page ---- */
-function renderBlocks(blocks) {
-  $("blocks_list").innerHTML = blocks.length ? `<table>` + blocks.map(b => `<tr><td>${esc(b.label)}</td><td style="width:150px">
-    <select data-blk="${b.id}" onchange="layoutChanged()"><option value="0">Page : auto</option>${[1,2,3,4].map(n => `<option value="${n}" ${(layoutState.blocks[b.id] || 0) === n ? "selected" : ""}>Page ${n}</option>`).join("")}</select></td></tr>`).join("") + `</table>` : "";
+/* ---------------- repartition (beta) ---------------- */
+function renderSplitRoles() {
+  const sp = cfg.split || {}, sel = checked("persons"); const names = {};
+  (ent ? ent.persons : []).forEach(p => names[p.id] = p.name);
+  const cur = {}; (sp.residents || []).forEach(i => cur[i] = "r"); (sp.guests || []).forEach(i => cur[i] = "g");
+  document.querySelectorAll("#split_roles select").forEach(s => cur[s.dataset.p] = s.value);
+  $("split_roles").innerHTML = sel.length ? `<table>` + sel.map(id => `<tr><td>${esc(names[id] || id)}</td><td style="width:180px"><select data-p="${esc(id)}">
+    <option value="" ${!cur[id] ? "selected" : ""}>—</option><option value="r" ${cur[id] === "r" ? "selected" : ""}>${esc(t("sp.resident"))}</option><option value="g" ${cur[id] === "g" ? "selected" : ""}>${esc(t("sp.guest"))}</option></select></td></tr>`).join("") + `</table>` : `<small>${esc(t("sp.pick"))}</small>`;
 }
+function readSplit() {
+  const r = [], g = [];
+  document.querySelectorAll("#split_roles select").forEach(s => { if (s.value === "r") r.push(s.dataset.p); if (s.value === "g") g.push(s.dataset.p); });
+  return { enabled: $("split_on").checked, residents: r, guests: g, guest_policy: val("split_policy") };
+}
+
+/* ---------------- mise en page, styles, themes ---------------- */
 function readLayout() {
-  const blocks = {};
-  document.querySelectorAll("[data-blk]").forEach(s => { if (+s.value > 0) blocks[s.dataset.blk] = +s.value; });
+  const blocks = { ...(layoutState.blocks || {}) }, styles = { ...(layoutState.styles || {}) };
+  document.querySelectorAll("[data-blk]").forEach(s => { if (+s.value > 0) blocks[s.dataset.blk] = +s.value; else delete blocks[s.dataset.blk]; });
+  document.querySelectorAll("[data-sty]").forEach(s => { styles[s.dataset.sty] = s.value; });
   const p = val("pages_sel");
-  return { pages: p === "auto" ? "auto" : +p, blocks };
+  return { pages: p === "auto" ? "auto" : +p, blocks, styles };
+}
+function renderBlocks(blocks) {
+  lastPlanBlocks = blocks;
+  $("blocks_list").innerHTML = blocks.length ? `<table><tr><th></th><th>${esc(t("lay.page"))}</th><th>${esc(t("lay.style"))}</th><th></th></tr>` + blocks.map(b => {
+    const opts = (stylesDef[b.id] || []).map(s => `<option value="${s}" ${s === b.style ? "selected" : ""}>${esc(t("st." + b.id + "." + s))}</option>`).join("");
+    return `<tr><td>${esc(b.label)}</td><td style="width:110px"><select data-blk="${b.id}" onchange="layoutChanged()"><option value="0">${esc(t("lay.auto"))}</option>${[1,2,3,4].map(n => `<option value="${n}" ${(layoutState.blocks[b.id] || 0) === n ? "selected" : ""}>${n}</option>`).join("")}</select></td>
+      <td><select data-sty="${b.id}" onchange="layoutChanged()">${opts}</select></td><td style="width:40px"><button class="sec mini" onclick="openGallery('${b.id}')" title="${esc(t("lay.gallery"))}">👁</button></td></tr>`;
+  }).join("") + `</table>` : "";
 }
 function layoutChanged() { layoutState = readLayout(); clearTimeout(planTimer); planTimer = setTimeout(refreshPlan, 400); badges(); }
 async function refreshPlan() {
   try {
-    const r = await call(`layout/plan?period=${val("period")}`, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ layout: readLayout(), sections: currentSections() }) });
-    $("plan_src").textContent = r.source === "real" ? "(calculée sur tes données réelles)" : "(calculée sur des données fictives)";
+    const r = await jpost(`layout/plan?period=${val("period")}`, { layout: readLayout(), sections: currentSections(), theme: themeSel });
+    $("plan_src").textContent = r.source === "real" ? t("lay.src_real") : t("lay.src_demo");
     renderBlocks(r.blocks);
-    $("plan").innerHTML = r.pages.map(p => `<div class="pg"><b>Page ${p.page}</b> <small>— ${p.used_pct} % rempli</small>
+    $("plan").innerHTML = r.pages.map(p => `<div class="pg"><b>${esc(t("lay.page"))} ${p.page}</b> <small>— ${p.used_pct} % ${esc(t("lay.filled"))}</small>
         <div class="bar"><i class="${p.status}" style="width:${Math.min(100, p.used_pct)}%"></i></div>
         ${p.blocks.map(b => `<span class="chip">${esc(b.label)}</span>`).join("")}
         <div class="msg ${p.status}" style="font-size:12px;margin-top:4px">${esc(p.message)}</div></div>`).join("");
     const worst = r.pages.some(p => p.status === "overflow" || p.status === "very_tight");
-    setBadge("b_layout", worst ? "warn" : "good", worst ? "⚠ page trop chargée" : `✓ ${r.pages.length} page${r.pages.length > 1 ? "s" : ""}`);
+    setBadge("b_layout", worst ? "warn" : "good", worst ? t("lay.b_warn") : t("lay.b_ok", { n: r.pages.length }));
   } catch (e) { $("plan").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
+function openGallery(block) {
+  $("gal_title").textContent = (lastPlanBlocks.find(b => b.id === block) || {}).label || block;
+  const cur = (document.querySelector(`[data-sty=${block}]`) || {}).value;
+  $("gal").innerHTML = (stylesDef[block] || []).map(s => `<div class="it ${s === cur ? "on" : ""}"><b style="font-size:13px">${esc(t("st." + block + "." + s))}</b>
+    <img loading="lazy" src="${api(`style/preview?block=${block}&style=${s}&lang=${LANG}&theme_name=${themeSel}`)}" alt="">
+    <div class="btns" style="margin-top:6px"><button class="mini" onclick="pickStyle('${block}','${s}')">${esc(t("lay.choose"))}</button></div></div>`).join("");
+  $("gal_modal").classList.add("on");
+}
+function closeGallery() { $("gal_modal").classList.remove("on"); }
+function pickStyle(block, s) { const sel = document.querySelector(`[data-sty=${block}]`); if (sel) sel.value = s; closeGallery(); layoutChanged(); }
+function renderThemes() {
+  $("themes").innerHTML = themesList.map(th => `<div class="theme ${th.id === themeSel ? "on" : ""}" onclick="pickTheme('${th.id}')"><b style="font-size:13px">${esc(t("th." + th.id))}</b>
+    <div class="sw"><i style="background:${th.primary}"></i>${th.palette.map(c => `<i style="background:${c}"></i>`).join("")}</div></div>`).join("");
+}
+function pickTheme(id) { themeSel = id; renderThemes(); layoutChanged(); }
 
-/* ---- badges ---- */
+/* ---------------- badges, mail ---------------- */
 function setBadge(id, kind, text) { const b = $(id); if (!b) return; b.className = "badge " + kind; b.textContent = text; b.style.display = ""; }
 function badges() {
-  setBadge("b_home", val("title") && val("address") ? "good" : "warn", val("title") && val("address") ? "✓ configuré" : "⚠ titre et adresse à compléter");
-  setBadge("b_price", parseFloat(val("price_kwh")) > 0 ? "good" : "warn", parseFloat(val("price_kwh")) > 0 ? "✓ configuré" : "⚠ prix du kWh à renseigner");
+  setBadge("b_home", val("title") && val("address") ? "good" : "warn", val("title") && val("address") ? t("b.ok") : t("b.home"));
+  setBadge("b_price", parseFloat(val("price_kwh")) > 0 ? "good" : "warn", parseFloat(val("price_kwh")) > 0 ? t("b.ok") : t("b.price"));
   const hasE = ent && ent.energy;
-  setBadge("b_energy", hasE ? "good" : "warn", hasE ? "✓ tableau de bord Énergie lu" : "⚠ tableau de bord Énergie à configurer dans HA");
+  setBadge("b_energy", hasE ? "good" : "warn", hasE ? t("b.energy_ok") : t("b.energy"));
   const np = checked("persons").length, nl = checked("lights").length;
-  setBadge("b_pres", np || nl ? "good" : "warn", np || nl ? `✓ ${np} personne(s), ${nl} lumière(s)` : "⚠ rien de sélectionné");
+  setBadge("b_pres", np || nl ? "good" : "warn", np || nl ? t("b.pres_ok", { p: np, l: nl }) : t("b.pres"));
   const mailOk = val("smtp_host") && val("from_email") && val("to_emails").trim();
-  setBadge("b_mail", mailOk ? "good" : "warn", mailOk ? "✓ configuré" : "⚠ serveur, expéditeur et destinataires à compléter");
+  setBadge("b_mail", mailOk ? "good" : "warn", mailOk ? t("b.ok") : t("b.mail"));
   const rcOn = $("rc_enabled").checked;
-  setBadge("b_recap", "good", rcOn ? `✓ activé · ${val("rc_months")} mois` : "désactivé (optionnel)");
+  setBadge("b_recap", "good", rcOn ? t("b.recap_on", { n: val("rc_months") }) : t("b.recap_off"));
   $("attach_row").style.display = rcOn ? "" : "none";
-  const ns = Object.values(currentSections()).filter(Boolean).length;
-  setBadge("b_sections", "good", `${ns} section(s) active(s)`);
+  setBadge("b_sections", "good", t("b.sections", { n: Object.values(currentSections()).filter(Boolean).length }));
 }
-function applyPreset() {
-  const p = PRESETS[val("preset")]; if (!p) return;
-  $("smtp_host").value = p[0]; $("smtp_port").value = p[1]; $("smtp_security").value = p[2]; badges();
-}
+const PRESETS = { gmail:["smtp.gmail.com",587,"starttls"], ovh:["ssl0.ovh.net",587,"starttls"], outlook:["smtp-mail.outlook.com",587,"starttls"], free:["smtp.free.fr",587,"starttls"], orange:["smtp.orange.fr",465,"ssl"], icloud:["smtp.mail.me.com",587,"starttls"] };
+function applyPreset() { const p = PRESETS[val("preset")]; if (!p) return; $("smtp_host").value = p[0]; $("smtp_port").value = p[1]; $("smtp_security").value = p[2]; badges(); }
 async function mailCheck() {
-  $("mail_res").textContent = "Test en cours…";
-  try {
-    const r = await call("mail/check", { method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"),
-                             smtp_user: val("smtp_user").trim(), smtp_password: val("smtp_password") }) });
-    $("mail_res").textContent = r.message; $("mail_res").style.color = "var(--ok)";
-  } catch (e) { $("mail_res").textContent = e.message; $("mail_res").style.color = "var(--bad)"; }
+  $("mail_res").textContent = t("mail.testing");
+  try { const r = await jpost("mail/check", { smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"), smtp_user: val("smtp_user").trim(), smtp_password: val("smtp_password") });
+    $("mail_res").textContent = r.message; $("mail_res").style.color = "var(--ok)"; }
+  catch (e) { $("mail_res").textContent = e.message; $("mail_res").style.color = "var(--bad)"; }
 }
 
-/* ---- init / sauvegarde ---- */
+/* ---------------- init / sauvegarde ---------------- */
 async function init() {
   const d = new Date(); d.setDate(1); if (!$("period").value) $("period").value = d.toISOString().slice(0, 7);
   cfg = await call("config");
-  ["title","address","owners","supplier","price_kwh","subscription_year","price_gas","subscription_gas_year","price_water_m3",
-   "subscription_water_year","smtp_host","smtp_port","smtp_security","smtp_user","from_email","send_day","send_hour"].forEach(k => $(k).value = cfg[k] ?? "");
-  $("to_emails").value = (cfg.to_emails || []).join("\n");
-  $("auto_send").checked = !!cfg.auto_send;
-  $("pwd_hint").textContent = cfg.smtp_password_set ? "(enregistré — laisser vide pour le garder)" : "";
-  $("smtp_password").value = "";
-  groupsState = [...(cfg.groups || [])];
-  renderGroups();
+  stylesDef = (await call("styles")).blocks; themesList = await call("themes");
+  ["title","address","owners","supplier","price_kwh","subscription_year","price_gas","subscription_gas_year","price_water_m3","subscription_water_year","smtp_host","smtp_port","smtp_security","smtp_user","from_email","send_day","send_hour"].forEach(k => $(k).value = cfg[k] ?? "");
+  $("to_emails").value = (cfg.to_emails || []).join("\n"); $("auto_send").checked = !!cfg.auto_send;
+  $("pwd_hint").textContent = cfg.smtp_password_set ? t("mail.pwd_set") : ""; $("smtp_password").value = "";
+  $("ha_publish").checked = !!cfg.ha_publish;
+  groupsState = [...(cfg.groups || [])]; renderGroups();
+  tariffsState = (cfg.tariffs || []).map(r => ({ ...r })); renderTariffs();
   const rc = cfg.recap || {};
-  $("rc_enabled").checked = !!rc.enabled; $("rc_months").value = String(rc.months || 12); $("rc_when").value = rc.when || "yearly";
-  const RC = [["electricity","⚡ Électricité"],["gas","🔥 Gaz"],["water","💧 Eau"],["solar","☀️ Solaire"],["cost","💶 Coût estimé"],["table","🧮 Tableau par année"]];
-  $("rc_show").innerHTML = RC.map(([k, l]) => `<label class="chk"><input type="checkbox" data-rc="${k}" ${(rc.show || {})[k] === false ? "" : "checked"}> ${l}</label>`).join("");
-  layoutState = cfg.layout || { pages: "auto", blocks: {} };
-  $("pages_sel").value = String(layoutState.pages || "auto");
-  showLogo();
+  $("rc_enabled").checked = !!rc.enabled; $("rc_months").value = String(rc.months || 12); $("rc_when").value = rc.when || "yearly"; $("rc_style").value = rc.style || "auto";
+  const RC = [["electricity","⚡"],["gas","🔥"],["water","💧"],["solar","☀️"],["cost","💶"],["table","🧮"]];
+  $("rc_show").innerHTML = RC.map(([k, ic]) => `<label class="chk"><input type="checkbox" data-rc="${k}" ${(rc.show || {})[k] === false ? "" : "checked"}> ${ic} ${esc(t("rcs." + k))}</label>`).join("");
+  const bk = cfg.backup || {}; $("bk_auto").checked = !!bk.auto; $("bk_keep").value = bk.keep || 4;
+  layoutState = { pages: "auto", blocks: {}, styles: {}, ...(cfg.layout || {}) }; $("pages_sel").value = String(layoutState.pages || "auto");
+  themeSel = cfg.theme || "teal"; renderThemes(); showLogo();
   try {
     ent = await call("entities");
-    listBox("persons_box", "persons", ent.persons, cfg.persons, false);
-    listBox("lights_box", "lights", ent.lights, cfg.lights, false);
+    listBox("persons_box", "persons", ent.persons, cfg.persons, false); listBox("lights_box", "lights", ent.lights, cfg.lights, false);
     const e = ent.energy;
-    if (e) {
-      $("energy_src").innerHTML = srcLine("Réseau (consommation)", e.grid) + srcLine("Réseau (injection)", e.export) + srcLine("Solaire", e.solar)
-        + srcLine("Batterie", e.battery) + srcLine("Gaz", e.gas) + srcLine("Eau", e.water);
-      renderDeviceLists();
-    } else {
-      $("energy_src").innerHTML = `<div class="err">Tableau de bord Énergie illisible : ${esc(ent.energy_error || "")}. Configure-le dans Paramètres → Tableaux de bord → Énergie.</div>`;
-    }
-  } catch (e) { status("Erreur : " + e.message); }
-  renderSections(); badges(); loadUsage(); loadLogs(); loadHistory(); refreshPlan();
+    if (e) { $("energy_src").innerHTML = srcLine(t("src.grid"), e.grid) + srcLine(t("src.export"), e.export) + srcLine(t("src.solar"), e.solar) + srcLine(t("src.battery"), e.battery) + srcLine(t("src.gas"), e.gas) + srcLine(t("src.water"), e.water); renderDeviceLists(); }
+    else $("energy_src").innerHTML = `<div class="err">${esc(t("en.err", { e: ent.energy_error || "" }))}</div>`;
+  } catch (e) { status(t("err") + e.message); }
+  const sp = cfg.split || {}; $("split_policy").value = sp.guest_policy || "variable"; $("split_on").checked = !!sp.enabled;
+  try { const ns = await call("notify/services"); $("notify_sel").innerHTML = `<option value="">${esc(t("ha.none"))}</option>` + ns.map(n => `<option value="${n}" ${n === cfg.notify_service ? "selected" : ""}>${n}</option>`).join(""); } catch (e) {}
+  renderSections(); renderSplitRoles(); badges(); loadUsage(); loadHistory(); refreshPlan();
+  $("ver").textContent = ""; call("about").then(a => { $("ver").textContent = "v" + a.version; }).catch(() => {});
 }
-function showLogo() {
-  const img = $("logo_prev");
-  if (cfg.logo) { img.src = api("logo") + "?t=" + Date.now(); img.style.display = "block"; } else img.style.display = "none";
-}
+function showLogo() { const img = $("logo_prev"); if (cfg.logo) { img.src = api("logo") + "?t=" + Date.now(); img.style.display = "block"; } else img.style.display = "none"; }
 async function saveConfig() {
   const payload = {
     title: val("title"), address: val("address"), owners: val("owners"), supplier: val("supplier"),
-    price_kwh: parseFloat(val("price_kwh")) || 0, subscription_year: parseFloat(val("subscription_year")) || 0,
-    price_gas: parseFloat(val("price_gas")) || 0, subscription_gas_year: parseFloat(val("subscription_gas_year")) || 0,
-    price_water_m3: parseFloat(val("price_water_m3")) || 0, subscription_water_year: parseFloat(val("subscription_water_year")) || 0,
-    smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"),
-    smtp_user: val("smtp_user").trim(), smtp_password: val("smtp_password"), from_email: val("from_email").trim(),
-    to_emails: val("to_emails").split(/[\n,;]+/).map(s => s.trim()).filter(Boolean),
+    price_kwh: parseFloat(val("price_kwh")) || 0, subscription_year: parseFloat(val("subscription_year")) || 0, price_gas: parseFloat(val("price_gas")) || 0,
+    subscription_gas_year: parseFloat(val("subscription_gas_year")) || 0, price_water_m3: parseFloat(val("price_water_m3")) || 0, subscription_water_year: parseFloat(val("subscription_water_year")) || 0,
+    tariffs: tariffsState.filter(r => r.from),
+    smtp_host: val("smtp_host").trim(), smtp_port: parseInt(val("smtp_port")) || 587, smtp_security: val("smtp_security"), smtp_user: val("smtp_user").trim(),
+    smtp_password: val("smtp_password"), from_email: val("from_email").trim(), to_emails: val("to_emails").split(/[\n,;]+/).map(s => s.trim()).filter(Boolean),
     auto_send: $("auto_send").checked, send_day: parseInt(val("send_day")) || 1, send_hour: parseInt(val("send_hour")) || 8,
-    persons: checked("persons"), lights: checked("lights"), sections: currentSections(), layout: readLayout(),
-    groups: groupsState,
-    recap: { enabled: $("rc_enabled").checked, months: parseInt(val("rc_months")) || 12, when: val("rc_when"),
+    persons: checked("persons"), lights: checked("lights"), sections: currentSections(), layout: readLayout(), theme: themeSel,
+    groups: groupsState, split: readSplit(), ha_publish: $("ha_publish").checked, notify_service: val("notify_sel"),
+    backup: { auto: $("bk_auto").checked, keep: parseInt(val("bk_keep")) || 4 },
+    recap: { enabled: $("rc_enabled").checked, months: parseInt(val("rc_months")) || 12, when: val("rc_when"), style: val("rc_style"),
              show: Object.fromEntries([...document.querySelectorAll("[data-rc]")].map(c => [c.dataset.rc, c.checked])) },
   };
   if (ent && ent.energy) { payload.devices = { ...(cfg.devices || {}), ...collectDevices("dev_elec", "dev_water") }; payload.device_groups = collectDeviceGroups("dev_elec", "dev_water"); }
-  try { await call("config", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) }); status("Configuration enregistrée ✔"); await init(); }
-  catch (e) { status("Erreur : " + e.message); }
+  try { await jpost("config", payload); status(t("saved")); await init(); } catch (e) { status(t("err") + e.message); }
 }
-async function uploadLogo() {
-  const f = $("logo_file").files[0]; if (!f) return status("Choisis d'abord un fichier.");
-  const fd = new FormData(); fd.append("file", f);
-  try { await call("logo", { method: "POST", body: fd }); cfg.logo = "x"; showLogo(); status("Logo enregistré ✔"); } catch (e) { status("Erreur : " + e.message); }
-}
-async function deleteLogo() { await call("logo", { method: "DELETE" }); cfg.logo = ""; showLogo(); status("Logo retiré."); }
+async function uploadLogo() { const f = $("logo_file").files[0]; if (!f) return status(t("home.pick_file")); const fd = new FormData(); fd.append("file", f);
+  try { await call("logo", { method: "POST", body: fd }); cfg.logo = "x"; showLogo(); status(t("home.logo_ok")); } catch (e) { status(t("err") + e.message); } }
+async function deleteLogo() { await call("logo", { method: "DELETE" }); cfg.logo = ""; showLogo(); status(t("home.logo_gone")); }
 
-/* ---- actions ---- */
+/* ---------------- actions facture / bilan ---------------- */
 async function busy(fn) { document.querySelectorAll("button").forEach(b => b.disabled = true);
-  try { await fn(); } catch (e) { status("Erreur : " + e.message); } finally { document.querySelectorAll("button").forEach(b => b.disabled = false); loadLogs(); } }
+  try { await fn(); } catch (e) { status(t("err") + e.message); } finally { document.querySelectorAll("button").forEach(b => b.disabled = false); } }
 const period = () => val("period");
 async function showThumbs(per, kind) {
   kind = kind || "invoice"; const box = $(kind === "recap" ? "thumbs_recap" : "thumbs");
-  try {
-    const { pages } = await call(`report/pages?period=${per}&kind=${kind}`);
-    box.innerHTML = Array.from({ length: pages }, (_, i) => { const u = api(`report/preview?period=${per}&page=${i + 1}&kind=${kind}`); return `<a href="${u}" target="_blank"><img src="${u}&t=${Date.now()}" alt="Page ${i + 1}"></a>`; }).join("");
+  try { const { pages } = await call(`report/pages?period=${per}&kind=${kind}`);
+    box.innerHTML = Array.from({ length: pages }, (_, i) => { const u = api(`report/preview?period=${per}&page=${i + 1}&kind=${kind}`); return `<a href="${u}" target="_blank"><img src="${u}&t=${Date.now()}" alt=""></a>`; }).join("");
   } catch (e) { box.innerHTML = ""; }
 }
-function generate(demo) { return busy(async () => { status("Génération…"); const r = await call(`report/generate?period=${period()}&demo=${demo}`, { method: "POST" });
-  status(`PDF prêt : ${r.filename}${demo ? " (données fictives)" : ""}`); await showThumbs(period()); loadHistory(); }); }
-function genRecap(demo) { return busy(async () => { await saveConfigQuiet(); status("Génération du bilan…"); const r = await call(`recap/generate?period=${period()}&demo=${demo}`, { method: "POST" });
-  status(`Bilan prêt : ${r.filename}${demo ? " (données fictives)" : ""}`); await showThumbs(period(), "recap"); loadHistory(); }); }
+function generate(demo) { return busy(async () => { status(t("rep.generating")); const r = await call(`report/generate?period=${period()}&demo=${demo}`, { method: "POST" });
+  status(t("rep.ready_file", { f: r.filename }) + (demo ? " " + t("rep.fake") : "")); await showThumbs(period()); loadHistory(); }); }
+function genRecap(demo) { return busy(async () => { await saveConfigQuiet(); status(t("rc.generating")); const r = await call(`recap/generate?period=${period()}&demo=${demo}`, { method: "POST" });
+  status(t("rep.ready_file", { f: r.filename }) + (demo ? " " + t("rep.fake") : "")); await showThumbs(period(), "recap"); loadHistory(); }); }
 function download(per, kind) { window.open(api(`${kind === "recap" ? "recap" : "report"}/download?period=${per || period()}`), "_blank"); }
-function send(test, per, regen, only) { return busy(async () => { status(test ? "Envoi du test…" : "Envoi…");
+function send(test, per, regen, only) { return busy(async () => { status(t("rep.sending"));
   const att = !only && $("attach_recap").checked && $("rc_enabled").checked;
   await call(`report/send?period=${per || period()}&test_only=${test}&regenerate=${regen !== false}&attach_recap=${att}&only=${only || ""}`, { method: "POST" });
-  status(test ? "Mail de test envoyé ✔" : (only === "recap" ? "Bilan envoyé ✔" : (att ? "Facture et bilan envoyés ✔" : "Facture envoyée ✔"))); loadHistory(); }); }
-async function saveConfigQuiet() { const t = $("status").textContent; await saveConfig(); $("status").textContent = t; }
-function backfill() { return busy(async () => { await saveConfig(); const r = await call("backfill", { method: "POST" }); status(`Historique récupéré : ${r.days} jours, ${r.updated} valeurs.`); loadUsage(); }); }
-async function loadUsage() { try { const u = await call("usage"); $("usage_info").textContent = u.days_recorded ? `${u.days_recorded} jour(s) enregistré(s) (${u.first} → ${u.last})` : "Aucune mesure pour l'instant."; } catch (e) {} }
-async function loadLogs() { try { const l = await call("logs"); $("logs").textContent = l.join("\n") || "(vide)"; $("logs").scrollTop = 1e9; } catch (e) {} }
+  status(test ? t("rep.sent_test") : t("rep.sent")); loadHistory(); }); }
+async function saveConfigQuiet() { const s = $("status").textContent; await saveConfig(); $("status").textContent = s; }
+function backfill() { return busy(async () => { await saveConfig(); const r = await call("backfill", { method: "POST" }); status(t("pl.backfilled", { d: r.days, u: r.updated })); loadUsage(); }); }
+async function loadUsage() { try { const u = await call("usage"); $("usage_info").textContent = u.days_recorded ? t("pl.usage", { n: u.days_recorded, a: u.first, b: u.last }) : t("pl.usage_none"); } catch (e) {} }
 async function loadHistory() {
-  try {
-    const l = await call("reports");
+  try { const l = await call("reports");
     $("history").innerHTML = l.length ? "<table>" + l.map(r => { const rc = r.kind === "recap";
-      return `<tr><td>${rc ? "📊" : "📄"} <b>${rc ? "Bilan" : "Facture"} ${esc(r.label)}</b> <small>${esc(r.modified)} · ${r.size_kb} Ko</small></td><td style="text-align:right">
-      <button class="sec mini" onclick="download('${r.period}','${r.kind}')">Télécharger</button>
-      <button class="sec mini" onclick="showThumbs('${r.period}','${r.kind}')">Aperçu</button>
-      <button class="ok mini" onclick="send(false,'${r.period}',false,'${rc ? "recap" : ""}')">Renvoyer par mail</button></td></tr>`; }).join("") + "</table>" : "<small>Aucune facture générée.</small>";
+      return `<tr><td>${rc ? "📊" : "📄"} <b>${esc(t(rc ? "hist.recap" : "hist.invoice"))} ${esc(r.label)}</b> <small>${esc(r.modified)} · ${r.size_kb} KB</small></td><td style="text-align:right">
+      <button class="sec mini" onclick="download('${r.period}','${r.kind}')">${esc(t("rep.download"))}</button>
+      <button class="sec mini" onclick="showTab('invoice');showThumbs('${r.period}','${r.kind}')">${esc(t("hist.preview"))}</button>
+      <button class="ok mini" onclick="send(false,'${r.period}',false,'${rc ? "recap" : ""}')">${esc(t("hist.resend"))}</button></td></tr>`; }).join("") + "</table>" : `<small>${esc(t("hist.none"))}</small>`;
   } catch (e) {}
 }
-init();
+
+/* ---------------- donnees / sauvegarde ---------------- */
+async function loadHistoryData() {
+  $("dt_hist").innerHTML = `<small>${esc(t("loading"))}</small>`;
+  try {
+    const h = await call("data/history");
+    $("dt_summary").textContent = t("dt.summary", { d: h.usage.days, p: h.pdf_count, kb: h.disk.total_kb });
+    const ic = { grid: "⚡", export: "↗️", solar: "☀️", battery: "🔋", gas: "🔥", water: "💧", device: "🔌", water_device: "🚰" };
+    $("dt_hist").innerHTML = (h.error ? `<div class="err">${esc(h.error)}</div>` : "") + `<table><tr><th></th><th>${esc(t("dt.source"))}</th><th>${esc(t("dt.since"))}</th><th>${esc(t("dt.months"))}</th></tr>`
+      + h.sources.map(s => `<tr><td>${ic[s.kind] || ""}</td><td>${esc(s.name)} <small>${esc(s.id)}</small></td><td>${s.first || "—"}</td><td>${s.months}</td></tr>`).join("") + "</table>"
+      + `<small>${esc(t("dt.addon", { n: h.usage.days, a: h.usage.first || "—", b: h.usage.last || "—" }))}</small>`;
+  } catch (e) { $("dt_hist").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function loadBackups() {
+  try { const l = await call("backup/list");
+    $("bk_list").innerHTML = l.length ? "<table>" + l.map(b => `<tr><td>${esc(b.name)} <small>${esc(b.modified)} · ${b.size_kb} KB</small></td><td style="text-align:right">
+      <button class="sec mini" onclick="window.open(api('backup/download?name=${b.name}'))">${esc(t("rep.download"))}</button>
+      <button class="red mini" onclick="backupRestoreSaved('${b.name}')">${esc(t("bk.restore_one"))}</button>
+      <button class="red mini" onclick="backupDelete('${b.name}')">×</button></td></tr>`).join("") + "</table>" : `<small>${esc(t("bk.none"))}</small>`; } catch (e) {}
+}
+async function backupRun() { await busy(async () => { await call(`backup/run?include_pdf=${$("bk_pdf").checked}`, { method: "POST" }); status(t("bk.done")); loadBackups(); }); }
+async function backupDelete(n) { if (!confirm(t("confirm"))) return; await call(`backup/delete?name=${n}`, { method: "DELETE" }); loadBackups(); }
+async function backupRestoreSaved(n) { if (!confirm(t("bk.confirm"))) return; await busy(async () => { await call(`backup/restore_saved?name=${n}`, { method: "POST" }); status(t("bk.restored")); await init(); }); }
+async function backupRestore() { const f = $("bk_file").files[0]; if (!f) return status(t("home.pick_file")); if (!confirm(t("bk.confirm"))) return;
+  const fd = new FormData(); fd.append("file", f);
+  await busy(async () => { await call("backup/restore", { method: "POST", body: fd }); status(t("bk.restored")); await init(); }); }
+async function cleanup() { if (!confirm(t("confirm"))) return;
+  try { const r = await jpost("data/cleanup", { usage_days: parseInt(val("cl_usage")) || 0, pdf_days: parseInt(val("cl_pdf")) || 0 }); $("cl_res").textContent = t("cl.done", { u: r.usage_days, p: r.pdf }); loadUsage(); }
+  catch (e) { $("cl_res").textContent = e.message; } }
+
+/* ---------------- aide ---------------- */
+async function loadAbout() {
+  try { const a = await call("about");
+    $("ab_ver").textContent = a.version; $("ab_creator").textContent = a.creator; const r = $("ab_repo"); r.href = a.repo; r.textContent = a.repo; $("ab_issues").href = a.issues;
+    $("ab_news").innerHTML = a.changelog.map(c => `<h4>v${esc(c.version)}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("") + `<small>${esc(t("ab.news_fr"))}</small>`;
+  } catch (e) {}
+  $("faq").innerHTML = [1,2,3,4,5,6,7,8].map(i => `<details><summary>${esc(t("faq.q" + i))}</summary><p>${esc(t("faq.a" + i))}</p></details>`).join("");
+}
+async function checkUpdate() { $("ab_check").textContent = t("loading");
+  try { const r = await call("about/check"); $("ab_check").textContent = r.error ? t("ab.check_err") : (r.update ? t("ab.update", { v: r.latest }) : t("ab.uptodate", { v: r.current })); } catch (e) { $("ab_check").textContent = t("ab.check_err"); } }
+async function loadLogs() { try { const l = await call(`logs?level=${val("lg_level")}&n=200`); $("logs").textContent = l.join("\n") || t("lg.empty"); $("logs").scrollTop = 1e9; } catch (e) {} }
+async function copyDiag() {
+  try { const r = await fetch(api("diagnostic")); const txt = await r.text();
+    try { await navigator.clipboard.writeText(txt); } catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    $("diag_res").textContent = t("lg.copied"); } catch (e) { $("diag_res").textContent = e.message; } }
+
+/* ---------------- demarrage ---------------- */
+(async () => { await loadI18n(); await init(); showTab((location.hash || "#invoice").slice(1) || "invoice"); })();
 </script>
 </body>
 </html>
